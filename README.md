@@ -24,13 +24,25 @@ Beim Start lädt sich die Parlix-Kugel auf und verbindet sich. Danach fragt die 
 
 Das Icon ist die Parlix-Kugel. Neu erzeugen: `npm run dev` starten, dann `npm run icons` (braucht Python mit `playwright` und `pillow`).
 
-## Die 5 Module
+## Die Module
 
 1. **Vokabeln** – Karteikarten (Flashcards) mit Spaced Repetition (vereinfachtes SM-2), Themen-Decks und persönliche Wortlisten mit eigenen Wörtern.
 2. **Grammar Lab** – Regeln, Konjugationstabellen zum Anhören, Bindewörter, Satzbau, Sprechübungen und interaktive Quizze.
 3. **Sentence Builder** – Sätze aus Wortkacheln bauen, Person + Verb + Objekt kombinieren und Fehler in Sätzen erkennen.
 4. **Progress** – Tagesziel (XP), Serie, Trefferquote, 7-Tage-Verlauf, Wiederholungsplan, Wortschatz pro Thema und Lernziele.
-5. **Language Coach** – persönlicher Tagesplan, Sprech-Challenge, schwierigste Wörter, Tipp des Tages und Erklärungen.
+5. **Language Coach** – persönlicher Tagesplan, Gesprächsszenen (Dialoge zum Mitsprechen), Sprech-Challenge, schwierigste Wörter, Tipp des Tages und Erklärungen.
+6. **Wurzeln** (nur Fuṣḥā) – 30 Wurzeln mit Wortfamilien, 10 Muster (awzān), die Verbstämme I–X und ein Quiz „Wurzel finden / Muster erkennen“.
+
+### Umfang der Inhalte
+
+| | Fuṣḥā | Französisch | Darija |
+|---|---|---|---|
+| Wörter (16 Themen, A1–A2) | ~258 | ~258 | ~259 |
+| Grammatik-Themen (A1–B1) | 20 | 24 | 19 |
+| Sätze bauen / Fehler finden | 24 / 12 | 24 / 12 | 24 / 12 |
+| Gesprächsszenen | 5 | 5 | 5 |
+
+Die Inhalte liegen in `src/data/` (`words-*.ts` im Kompaktformat, `extra-*.ts`, `roots.ts`).
 
 ## Sprechen
 

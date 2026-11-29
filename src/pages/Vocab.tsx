@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import type { Language, Word } from '../data'
 import { CATEGORIES } from '../data'
@@ -287,16 +287,42 @@ function Decks({ lang, onStart }: { lang: Language; onStart: (s: { title: string
   const s = state.langs[lang.id]
   const words = allWords(lang.id, s)
   const [open, setOpen] = useState<string | null>(null)
+  const [q, setQ] = useState('')
+  const query = q.trim().toLowerCase()
+  const hits = query
+    ? words.filter((w) => w.de.toLowerCase().includes(query) || w.t.toLowerCase().includes(query) || (w.tr ?? '').toLowerCase().includes(query))
+    : []
 
   return (
     <div className="deck-grid">
-      {CATEGORIES.map((cat, ci) => {
+      <div className="search-row" style={{ gridColumn: '1 / -1' }}>
+        <span className="search-field">
+          <Icon name="search" size={18} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Wort suchen – Deutsch oder ${lang.name}`} aria-label="Wörter durchsuchen" />
+        </span>
+        <span className="muted small">{words.length} Wörter</span>
+      </div>
+      {query && (
+        <section className="card" style={{ gridColumn: '1 / -1' }}>
+          <h3>{hits.length} Treffer</h3>
+          <ul className="word-list">
+            {hits.slice(0, 40).map((w) => (
+              <WordRow key={w.id} lang={lang} word={w} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {!query && CATEGORIES.map((cat, ci) => {
         const ws = words.filter((w) => w.cat === cat.id)
+        if (!ws.length) return null
         const solid = ws.filter((w) => isSolid(s.cards[w.id])).length
         const seen = ws.filter((w) => s.cards[w.id]).length
         const isOpen = open === cat.id
+        const firstOfLevel = ci === 0 || CATEGORIES[ci - 1].level !== cat.level
         return (
-          <section key={cat.id} className={`card deck tinted ${isOpen ? 'open' : ''}`} style={{ ['--mc' as string]: `var(--c${(ci % 5) + 1})` }}>
+          <Fragment key={cat.id}>
+          {firstOfLevel && <p className="deck-level">Niveau {cat.level}</p>}
+          <section className={`card deck tinted ${isOpen ? 'open' : ''}`} style={{ ['--mc' as string]: `var(--c${(ci % 5) + 1})` }}>
             <div className="deck-head">
               <span className="module-icon">
                 <Icon name={cat.icon} size={20} />
@@ -327,6 +353,7 @@ function Decks({ lang, onStart }: { lang: Language; onStart: (s: { title: string
               </ul>
             )}
           </section>
+          </Fragment>
         )
       })}
     </div>

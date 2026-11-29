@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react'
-import type { Language } from '../data'
+import { useEffect, useMemo, useState } from 'react'
+import type { Dialogue, Language } from '../data'
 import { PACKS } from '../data'
 import { Icon } from '../components/Icon'
 import { SpeakButton, SpeakPractice, TargetText } from '../components/Speech'
 import { href } from '../lib/router'
+import { canSpeak, speak } from '../lib/speech'
 import { allWords, dueWords, newWords, streak, todayLog, useStore } from '../lib/store'
 import { pick, todayStr } from '../lib/util'
 
@@ -44,6 +45,9 @@ export default function Coach({ lang }: { lang: Language }) {
     }
     out.push({ id: 'build', title: '3 Sätze bauen', desc: 'Im Sentence Builder Sätze legen und laut sagen', icon: 'blocks', current: today.sentences, target: 3, link: href({ lang: lang.id, module: 'builder' }) })
     out.push({ id: 'speak', title: '5 Mal laut sprechen', desc: 'Zum Beispiel mit der Sprech-Challenge hier unten', icon: 'mic', current: today.speaking, target: 5, link: '#challenge' })
+    out.push({ id: 'dialogue', title: 'Eine Gesprächsszene spielen', desc: 'Echte Alltagssituation – du sprichst deinen Part', icon: 'chat', current: today.dialogues, target: 1, link: '#dialogues' })
+    if (lang.id === 'fusha')
+      out.push({ id: 'roots', title: '3 Wurzeln entdecken oder üben', desc: 'Wortfamilien statt Einzelwörter', icon: 'roots', current: today.roots, target: 3, link: href({ lang: lang.id, module: 'roots' }) })
     return out
   }, [lang.id, s, pack, today, state.settings.newPerDay])
 
@@ -120,6 +124,8 @@ export default function Coach({ lang }: { lang: Language }) {
           })}
         </ol>
       </section>
+
+      <Dialogues lang={lang} />
 
       <Challenge lang={lang} />
 
@@ -219,5 +225,120 @@ function RevealTarget({ lang, t, tr }: { lang: Language; t: string; tr?: string 
       )}
       <SpeakPractice lang={lang} t={t} tr={tr} compact onDone={() => setShown(true)} />
     </div>
+  )
+}
+
+/* ---------- Gesprächsszenen ---------- */
+
+function Dialogues({ lang }: { lang: Language }) {
+  const { state } = useStore()
+  const done = state.langs[lang.id].dialogues ?? {}
+  const list = PACKS[lang.id].dialogues
+  const [open, setOpen] = useState<Dialogue | null>(null)
+
+  if (open) return <DialoguePlayer key={open.id} lang={lang} d={open} onClose={() => setOpen(null)} />
+
+  return (
+    <section className="card" id="dialogues">
+      <h2 className="card-title">
+        <Icon name="chat" size={20} /> Gesprächsszenen
+      </h2>
+      <p className="muted small">Spiel echte Situationen durch: Dein Gegenüber spricht, du antwortest laut. So wird aus Wissen Sprechen.</p>
+      <div className="dialogue-list">
+        {list.map((d) => (
+          <button key={d.id} className="dialogue-card" onClick={() => setOpen(d)}>
+            <span className="row-gap">
+              <strong>{d.title}</strong>
+              <span className="badge">{d.level}</span>
+            </span>
+            <span className="muted small">{d.situation}</span>
+            <span className="small accent-text">{done[d.id] ? `${done[d.id]}× gespielt` : `${d.lines.filter((l) => l.who === 'you').length} Sätze für dich`}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function DialoguePlayer({ lang, d, onClose }: { lang: Language; d: Dialogue; onClose: () => void }) {
+  const { state, updateLang, logActivity } = useStore()
+  const [idx, setIdx] = useState(0)
+  const [revealed, setRevealed] = useState(false)
+  const [finished, setFinished] = useState(false)
+  const line = d.lines[idx]
+  const shown = d.lines.slice(0, line?.who === 'them' ? idx + 1 : idx)
+
+  useEffect(() => {
+    if (line?.who === 'them' && canSpeak()) speak(line.t, lang.speechLang, state.settings.rate)
+    // nur beim Zeilenwechsel
+  }, [idx]) // eslint-disable-line
+
+  function next() {
+    if (idx + 1 >= d.lines.length) {
+      setFinished(true)
+      updateLang(lang.id, (s) => ({ ...s, dialogues: { ...(s.dialogues ?? {}), [d.id]: (s.dialogues?.[d.id] ?? 0) + 1 } }))
+      logActivity(lang.id, 'dialogue')
+      return
+    }
+    setIdx(idx + 1)
+    setRevealed(false)
+  }
+
+  return (
+    <section className="card" id="dialogues">
+      <div className="row-between">
+        <h2 className="card-title">
+          <Icon name="chat" size={20} /> {d.title}
+        </h2>
+        <button className="btn btn-ghost" onClick={onClose}>
+          <Icon name="x" size={16} /> Schließen
+        </button>
+      </div>
+      <p className="muted small">{d.situation}</p>
+      <div className="chat">
+        {(finished ? d.lines : shown).map((l, i) => (
+          <div key={i} className={`bubble ${l.who}`}>
+            <span className="who">{l.who === 'them' ? 'Gegenüber' : 'Du'}</span>
+            <TargetText lang={lang} t={l.t} tr={l.tr} size="md" />
+            <span className="muted small">{l.de}</span>
+            {l.who === 'them' && <SpeakButton lang={lang} text={l.t} compact />}
+          </div>
+        ))}
+      </div>
+      {!finished && line.who === 'them' && (
+        <button className="btn btn-primary" onClick={next}>
+          Weiter <Icon name="next" size={16} />
+        </button>
+      )}
+      {!finished && line.who === 'you' && (
+        <div className="your-turn">
+          <p className="eyebrow">Du bist dran – sag auf {lang.name}:</p>
+          <p className="builder-de">„{line.de}“</p>
+          {revealed ? (
+            <TargetText lang={lang} t={line.t} tr={line.tr} size="lg" />
+          ) : (
+            <button className="btn btn-ghost" onClick={() => setRevealed(true)}>
+              <Icon name="eye" size={16} /> Lösung zeigen
+            </button>
+          )}
+          <SpeakPractice lang={lang} t={line.t} tr={line.tr} compact onDone={() => setRevealed(true)} />
+          <button className="btn btn-primary" onClick={next}>
+            Gesagt – weiter <Icon name="next" size={16} />
+          </button>
+        </div>
+      )}
+      {finished && (
+        <div className="feedback feedback-great" role="status">
+          <Icon name="star" size={22} />
+          <div>
+            <strong>Szene geschafft!</strong>
+            <p>Spiel sie morgen noch einmal – beim zweiten Mal kommen die Sätze schon flüssiger.</p>
+          </div>
+          <button className="btn btn-primary" onClick={onClose}>
+            Fertig
+          </button>
+        </div>
+      )}
+    </section>
   )
 }

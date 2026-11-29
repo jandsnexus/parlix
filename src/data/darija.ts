@@ -1,62 +1,6 @@
 import type { LanguagePack } from './types'
 
-const darija: LanguagePack = {
-  words: [
-    { id: 'basics-1', cat: 'basics', de: 'Hallo', t: 'سلام', tr: 'salam' },
-    { id: 'basics-2', cat: 'basics', de: 'Danke', t: 'شكرا', tr: 'shukran' },
-    { id: 'basics-3', cat: 'basics', de: 'Bitte (Bitte um etwas)', t: 'عافاك', tr: 'ʿafak' },
-    { id: 'basics-4', cat: 'basics', de: 'Ja', t: 'إيه', tr: 'iyeh', note: 'auch: wakha = okay' },
-    { id: 'basics-5', cat: 'basics', de: 'Nein', t: 'لا', tr: 'la' },
-    { id: 'basics-6', cat: 'basics', de: 'Tschüss', t: 'بسلامة', tr: 'bslama' },
-    { id: 'basics-7', cat: 'basics', de: 'Wie geht’s? (zu einem Mann)', t: 'كيداير؟', tr: 'kidayr?', note: 'zu einer Frau: kidayra?' },
-    { id: 'basics-8', cat: 'basics', de: 'Entschuldigung', t: 'سمح ليا', tr: 'smeḥ liya' },
-
-    { id: 'people-1', cat: 'people', de: 'der Mann', t: 'راجل', tr: 'rajel' },
-    { id: 'people-2', cat: 'people', de: 'die Frau', t: 'مرا', tr: 'mra' },
-    { id: 'people-3', cat: 'people', de: 'das Kind', t: 'دري', tr: 'derri' },
-    { id: 'people-4', cat: 'people', de: 'der Freund', t: 'صاحب', tr: 'ṣaḥb', note: 'mein Freund: ṣaḥbi' },
-    { id: 'people-5', cat: 'people', de: 'die Familie', t: 'العائلة', tr: 'l-ʿaʾila' },
-    { id: 'people-6', cat: 'people', de: 'die Mutter', t: 'الواليدة', tr: 'l-walida', note: 'locker auch: mama' },
-    { id: 'people-7', cat: 'people', de: 'der Vater', t: 'الواليد', tr: 'l-walid' },
-    { id: 'people-8', cat: 'people', de: 'der Bruder', t: 'خو', tr: 'khu' },
-
-    { id: 'daily-1', cat: 'daily', de: 'das Haus', t: 'دار', tr: 'dar' },
-    { id: 'daily-2', cat: 'daily', de: 'das Wasser', t: 'الما', tr: 'l-ma' },
-    { id: 'daily-3', cat: 'daily', de: 'das Brot', t: 'الخبز', tr: 'l-khobz' },
-    { id: 'daily-4', cat: 'daily', de: 'das Essen', t: 'الماكلة', tr: 'l-makla' },
-    { id: 'daily-5', cat: 'daily', de: 'die Zeit', t: 'الوقت', tr: 'l-weqt' },
-    { id: 'daily-6', cat: 'daily', de: 'der Tag', t: 'نهار', tr: 'nhar' },
-    { id: 'daily-7', cat: 'daily', de: 'die Nacht', t: 'الليل', tr: 'l-lil' },
-    { id: 'daily-8', cat: 'daily', de: 'die Arbeit', t: 'الخدمة', tr: 'l-khedma' },
-
-    { id: 'verbs-1', cat: 'verbs', de: 'sprechen', t: 'هضر – كيهضر', tr: 'hder – kayhder', note: 'er sprach – er spricht' },
-    { id: 'verbs-2', cat: 'verbs', de: 'gehen', t: 'مشى – كيمشي', tr: 'msha – kaymshi' },
-    { id: 'verbs-3', cat: 'verbs', de: 'essen', t: 'كلا – كياكل', tr: 'kla – kayakul' },
-    { id: 'verbs-4', cat: 'verbs', de: 'trinken', t: 'شرب – كيشرب', tr: 'shrab – kayshrab' },
-    { id: 'verbs-5', cat: 'verbs', de: 'schreiben', t: 'كتب – كيكتب', tr: 'kteb – kayekteb' },
-    { id: 'verbs-6', cat: 'verbs', de: 'lesen', t: 'قرا – كيقرا', tr: 'qra – kayqra' },
-    { id: 'verbs-7', cat: 'verbs', de: 'verstehen', t: 'فهم – كيفهم', tr: 'fhem – kayfhem' },
-    { id: 'verbs-8', cat: 'verbs', de: 'wollen', t: 'بغى – كيبغي', tr: 'bgha – kaybghi' },
-
-    { id: 'numbers-1', cat: 'numbers', de: 'eins', t: 'واحد', tr: 'waḥed' },
-    { id: 'numbers-2', cat: 'numbers', de: 'zwei', t: 'جوج', tr: 'juj' },
-    { id: 'numbers-3', cat: 'numbers', de: 'drei', t: 'تلاتة', tr: 'tlata' },
-    { id: 'numbers-4', cat: 'numbers', de: 'vier', t: 'ربعة', tr: 'rebʿa' },
-    { id: 'numbers-5', cat: 'numbers', de: 'fünf', t: 'خمسة', tr: 'khamsa' },
-    { id: 'numbers-6', cat: 'numbers', de: 'sechs', t: 'ستة', tr: 'setta' },
-    { id: 'numbers-7', cat: 'numbers', de: 'sieben', t: 'سبعة', tr: 'sebʿa' },
-    { id: 'numbers-8', cat: 'numbers', de: 'zehn', t: 'عشرة', tr: 'ʿashra' },
-
-    { id: 'adj-1', cat: 'adj', de: 'groß', t: 'كبير', tr: 'kbir' },
-    { id: 'adj-2', cat: 'adj', de: 'klein', t: 'صغير', tr: 'ṣghir' },
-    { id: 'adj-3', cat: 'adj', de: 'gut', t: 'مزيان', tr: 'mezyan' },
-    { id: 'adj-4', cat: 'adj', de: 'schlecht', t: 'خايب', tr: 'khayb' },
-    { id: 'adj-5', cat: 'adj', de: 'schön', t: 'زوين', tr: 'zwin' },
-    { id: 'adj-6', cat: 'adj', de: 'neu', t: 'جديد', tr: 'jdid' },
-    { id: 'adj-7', cat: 'adj', de: 'alt (Dinge)', t: 'قديم', tr: 'qdim' },
-    { id: 'adj-8', cat: 'adj', de: 'kalt', t: 'بارد', tr: 'bared' },
-  ],
-
+const darija: Omit<LanguagePack, 'dialogues' | 'words'> = {
   grammar: [
     {
       id: 'pronouns',

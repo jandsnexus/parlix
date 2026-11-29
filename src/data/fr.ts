@@ -1,62 +1,6 @@
 import type { LanguagePack } from './types'
 
-const fr: LanguagePack = {
-  words: [
-    { id: 'basics-1', cat: 'basics', de: 'Hallo / Guten Tag', t: 'Bonjour' },
-    { id: 'basics-2', cat: 'basics', de: 'Danke', t: 'Merci' },
-    { id: 'basics-3', cat: 'basics', de: 'Bitte (Bitte um etwas)', t: "S'il te plaît", note: 'höflich / zu mehreren: s’il vous plaît' },
-    { id: 'basics-4', cat: 'basics', de: 'Ja', t: 'Oui' },
-    { id: 'basics-5', cat: 'basics', de: 'Nein', t: 'Non' },
-    { id: 'basics-6', cat: 'basics', de: 'Auf Wiedersehen', t: 'Au revoir' },
-    { id: 'basics-7', cat: 'basics', de: 'Wie geht es dir?', t: 'Comment ça va ?' },
-    { id: 'basics-8', cat: 'basics', de: 'Entschuldigung', t: 'Pardon' },
-
-    { id: 'people-1', cat: 'people', de: 'der Mann', t: "l'homme" },
-    { id: 'people-2', cat: 'people', de: 'die Frau', t: 'la femme' },
-    { id: 'people-3', cat: 'people', de: 'das Kind', t: "l'enfant" },
-    { id: 'people-4', cat: 'people', de: 'der Freund', t: "l'ami" },
-    { id: 'people-5', cat: 'people', de: 'die Familie', t: 'la famille' },
-    { id: 'people-6', cat: 'people', de: 'die Mutter', t: 'la mère' },
-    { id: 'people-7', cat: 'people', de: 'der Vater', t: 'le père' },
-    { id: 'people-8', cat: 'people', de: 'der Bruder', t: 'le frère' },
-
-    { id: 'daily-1', cat: 'daily', de: 'das Haus', t: 'la maison' },
-    { id: 'daily-2', cat: 'daily', de: 'das Wasser', t: "l'eau", note: 'weiblich: la eau → l’eau' },
-    { id: 'daily-3', cat: 'daily', de: 'das Brot', t: 'le pain' },
-    { id: 'daily-4', cat: 'daily', de: 'das Essen', t: 'la nourriture' },
-    { id: 'daily-5', cat: 'daily', de: 'die Zeit', t: 'le temps' },
-    { id: 'daily-6', cat: 'daily', de: 'der Tag', t: 'le jour' },
-    { id: 'daily-7', cat: 'daily', de: 'die Nacht', t: 'la nuit' },
-    { id: 'daily-8', cat: 'daily', de: 'die Arbeit', t: 'le travail' },
-
-    { id: 'verbs-1', cat: 'verbs', de: 'sprechen', t: 'parler' },
-    { id: 'verbs-2', cat: 'verbs', de: 'gehen', t: 'aller' },
-    { id: 'verbs-3', cat: 'verbs', de: 'essen', t: 'manger' },
-    { id: 'verbs-4', cat: 'verbs', de: 'trinken', t: 'boire' },
-    { id: 'verbs-5', cat: 'verbs', de: 'schreiben', t: 'écrire' },
-    { id: 'verbs-6', cat: 'verbs', de: 'lesen', t: 'lire' },
-    { id: 'verbs-7', cat: 'verbs', de: 'verstehen', t: 'comprendre' },
-    { id: 'verbs-8', cat: 'verbs', de: 'wollen', t: 'vouloir' },
-
-    { id: 'numbers-1', cat: 'numbers', de: 'eins', t: 'un' },
-    { id: 'numbers-2', cat: 'numbers', de: 'zwei', t: 'deux' },
-    { id: 'numbers-3', cat: 'numbers', de: 'drei', t: 'trois' },
-    { id: 'numbers-4', cat: 'numbers', de: 'vier', t: 'quatre' },
-    { id: 'numbers-5', cat: 'numbers', de: 'fünf', t: 'cinq' },
-    { id: 'numbers-6', cat: 'numbers', de: 'sechs', t: 'six' },
-    { id: 'numbers-7', cat: 'numbers', de: 'sieben', t: 'sept' },
-    { id: 'numbers-8', cat: 'numbers', de: 'zehn', t: 'dix' },
-
-    { id: 'adj-1', cat: 'adj', de: 'groß', t: 'grand' },
-    { id: 'adj-2', cat: 'adj', de: 'klein', t: 'petit' },
-    { id: 'adj-3', cat: 'adj', de: 'gut', t: 'bon' },
-    { id: 'adj-4', cat: 'adj', de: 'schlecht', t: 'mauvais' },
-    { id: 'adj-5', cat: 'adj', de: 'schön', t: 'beau' },
-    { id: 'adj-6', cat: 'adj', de: 'neu', t: 'nouveau' },
-    { id: 'adj-7', cat: 'adj', de: 'alt', t: 'vieux' },
-    { id: 'adj-8', cat: 'adj', de: 'kalt', t: 'froid' },
-  ],
-
+const fr: Omit<LanguagePack, 'dialogues' | 'words'> = {
   grammar: [
     {
       id: 'pronouns',

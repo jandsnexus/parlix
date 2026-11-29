@@ -1,62 +1,6 @@
 import type { LanguagePack } from './types'
 
-const fusha: LanguagePack = {
-  words: [
-    { id: 'basics-1', cat: 'basics', de: 'Hallo', t: 'مَرْحَبًا', tr: 'marḥaban' },
-    { id: 'basics-2', cat: 'basics', de: 'Danke', t: 'شُكْرًا', tr: 'shukran' },
-    { id: 'basics-3', cat: 'basics', de: 'Bitte (Bitte um etwas)', t: 'مِنْ فَضْلِكَ', tr: 'min faḍlika', note: 'zu einem Mann; zu einer Frau: min faḍliki' },
-    { id: 'basics-4', cat: 'basics', de: 'Ja', t: 'نَعَمْ', tr: 'naʿam' },
-    { id: 'basics-5', cat: 'basics', de: 'Nein', t: 'لَا', tr: 'lā' },
-    { id: 'basics-6', cat: 'basics', de: 'Auf Wiedersehen', t: 'مَعَ السَّلَامَةِ', tr: 'maʿa s-salāma' },
-    { id: 'basics-7', cat: 'basics', de: 'Wie geht es dir?', t: 'كَيْفَ حَالُكَ؟', tr: 'kayfa ḥāluka?' },
-    { id: 'basics-8', cat: 'basics', de: 'Entschuldigung', t: 'عُذْرًا', tr: 'ʿudhran' },
-
-    { id: 'people-1', cat: 'people', de: 'der Mann', t: 'رَجُل', tr: 'rajul' },
-    { id: 'people-2', cat: 'people', de: 'die Frau', t: 'اِمْرَأَة', tr: 'imraʾa' },
-    { id: 'people-3', cat: 'people', de: 'das Kind', t: 'طِفْل', tr: 'ṭifl' },
-    { id: 'people-4', cat: 'people', de: 'der Freund', t: 'صَدِيق', tr: 'ṣadīq' },
-    { id: 'people-5', cat: 'people', de: 'die Familie', t: 'عَائِلَة', tr: 'ʿāʾila' },
-    { id: 'people-6', cat: 'people', de: 'die Mutter', t: 'أُمّ', tr: 'umm' },
-    { id: 'people-7', cat: 'people', de: 'der Vater', t: 'أَب', tr: 'ab' },
-    { id: 'people-8', cat: 'people', de: 'der Bruder', t: 'أَخ', tr: 'akh' },
-
-    { id: 'daily-1', cat: 'daily', de: 'das Haus', t: 'بَيْت', tr: 'bayt' },
-    { id: 'daily-2', cat: 'daily', de: 'das Wasser', t: 'مَاء', tr: 'māʾ' },
-    { id: 'daily-3', cat: 'daily', de: 'das Brot', t: 'خُبْز', tr: 'khubz' },
-    { id: 'daily-4', cat: 'daily', de: 'das Essen', t: 'طَعَام', tr: 'ṭaʿām' },
-    { id: 'daily-5', cat: 'daily', de: 'die Zeit', t: 'وَقْت', tr: 'waqt' },
-    { id: 'daily-6', cat: 'daily', de: 'der Tag', t: 'يَوْم', tr: 'yawm' },
-    { id: 'daily-7', cat: 'daily', de: 'die Nacht', t: 'لَيْل', tr: 'layl' },
-    { id: 'daily-8', cat: 'daily', de: 'die Arbeit', t: 'عَمَل', tr: 'ʿamal' },
-
-    { id: 'verbs-1', cat: 'verbs', de: 'sprechen', t: 'تَكَلَّمَ – يَتَكَلَّمُ', tr: 'takallama – yatakallamu', note: 'Vergangenheit – Präsens (er-Form)' },
-    { id: 'verbs-2', cat: 'verbs', de: 'gehen', t: 'ذَهَبَ – يَذْهَبُ', tr: 'dhahaba – yadhhabu' },
-    { id: 'verbs-3', cat: 'verbs', de: 'essen', t: 'أَكَلَ – يَأْكُلُ', tr: 'akala – yaʾkulu' },
-    { id: 'verbs-4', cat: 'verbs', de: 'trinken', t: 'شَرِبَ – يَشْرَبُ', tr: 'shariba – yashrabu' },
-    { id: 'verbs-5', cat: 'verbs', de: 'schreiben', t: 'كَتَبَ – يَكْتُبُ', tr: 'kataba – yaktubu' },
-    { id: 'verbs-6', cat: 'verbs', de: 'lesen', t: 'قَرَأَ – يَقْرَأُ', tr: 'qaraʾa – yaqraʾu' },
-    { id: 'verbs-7', cat: 'verbs', de: 'verstehen', t: 'فَهِمَ – يَفْهَمُ', tr: 'fahima – yafhamu' },
-    { id: 'verbs-8', cat: 'verbs', de: 'wollen', t: 'أَرَادَ – يُرِيدُ', tr: 'arāda – yurīdu' },
-
-    { id: 'numbers-1', cat: 'numbers', de: 'eins', t: 'وَاحِد', tr: 'wāḥid' },
-    { id: 'numbers-2', cat: 'numbers', de: 'zwei', t: 'اِثْنَان', tr: 'ithnān' },
-    { id: 'numbers-3', cat: 'numbers', de: 'drei', t: 'ثَلَاثَة', tr: 'thalātha' },
-    { id: 'numbers-4', cat: 'numbers', de: 'vier', t: 'أَرْبَعَة', tr: 'arbaʿa' },
-    { id: 'numbers-5', cat: 'numbers', de: 'fünf', t: 'خَمْسَة', tr: 'khamsa' },
-    { id: 'numbers-6', cat: 'numbers', de: 'sechs', t: 'سِتَّة', tr: 'sitta' },
-    { id: 'numbers-7', cat: 'numbers', de: 'sieben', t: 'سَبْعَة', tr: 'sabʿa' },
-    { id: 'numbers-8', cat: 'numbers', de: 'zehn', t: 'عَشَرَة', tr: 'ʿashara' },
-
-    { id: 'adj-1', cat: 'adj', de: 'groß', t: 'كَبِير', tr: 'kabīr' },
-    { id: 'adj-2', cat: 'adj', de: 'klein', t: 'صَغِير', tr: 'ṣaghīr' },
-    { id: 'adj-3', cat: 'adj', de: 'gut', t: 'جَيِّد', tr: 'jayyid' },
-    { id: 'adj-4', cat: 'adj', de: 'schlecht', t: 'سَيِّئ', tr: 'sayyiʾ' },
-    { id: 'adj-5', cat: 'adj', de: 'schön', t: 'جَمِيل', tr: 'jamīl' },
-    { id: 'adj-6', cat: 'adj', de: 'neu', t: 'جَدِيد', tr: 'jadīd' },
-    { id: 'adj-7', cat: 'adj', de: 'alt (Dinge)', t: 'قَدِيم', tr: 'qadīm' },
-    { id: 'adj-8', cat: 'adj', de: 'kalt', t: 'بَارِد', tr: 'bārid' },
-  ],
-
+const fusha: Omit<LanguagePack, 'dialogues' | 'words'> = {
   grammar: [
     {
       id: 'pronouns',

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { LangId, ModuleId } from '../data'
-import { LANG_ORDER, MODULES } from '../data'
+import { LANG_ORDER, modulesFor } from '../data'
 
 export interface Route {
   lang: LangId | null
@@ -11,7 +11,7 @@ export interface Route {
 function parse(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean)
   const lang = LANG_ORDER.includes(parts[0] as LangId) ? (parts[0] as LangId) : null
-  const module = lang && MODULES.some((m) => m.id === parts[1]) ? (parts[1] as ModuleId) : null
+  const module = lang && modulesFor(lang).some((m) => m.id === parts[1]) ? (parts[1] as ModuleId) : null
   return { lang, module, sub: module ? parts[2] : undefined }
 }
 

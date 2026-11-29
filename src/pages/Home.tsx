@@ -1,4 +1,4 @@
-import { LANG_ORDER, LANGUAGES, MODULES } from '../data'
+import { LANG_ORDER, LANGUAGES, MODULES, MODULE_COLOR } from '../data'
 import { Icon } from '../components/Icon'
 import { Sphere } from '../components/Sphere'
 import { href } from '../lib/router'
@@ -89,13 +89,16 @@ export default function Home() {
         </h2>
         <div className="module-list">
           {MODULES.map((m, i) => (
-            <div key={m.id} className="module-line" style={{ ['--mc' as string]: `var(--c${i + 1})` }}>
+            <div key={m.id} className="module-line" style={{ ['--mc' as string]: `var(--c${MODULE_COLOR[m.id]}, var(--c1))` }}>
               <span className="module-num">0{i + 1}</span>
               <span className="module-icon">
                 <Icon name={m.icon} size={22} />
               </span>
               <div>
-                <h3>{m.name}</h3>
+                <h3>
+                  {m.name}
+                  {m.id === 'roots' && <span className="badge badge-inline">nur Fuṣḥā</span>}
+                </h3>
                 <p className="muted">{m.desc}</p>
               </div>
             </div>

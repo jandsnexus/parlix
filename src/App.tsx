@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { LANGUAGES, MODULES } from './data'
+import { LANGUAGES, MODULES, MODULE_COLOR, modulesFor } from './data'
 import { Header } from './components/Header'
 import { Icon } from './components/Icon'
 import { href, useRoute } from './lib/router'
@@ -13,6 +13,7 @@ import Grammar from './pages/Grammar'
 import Builder from './pages/Builder'
 import Progress from './pages/Progress'
 import Coach from './pages/Coach'
+import Roots from './pages/Roots'
 
 const THEME_COLORS = { de: '#06122B', fusha: '#061A10', fr: '#031B2E', darija: '#1A0507' }
 
@@ -57,15 +58,16 @@ function Shell() {
         {lang && mod?.id === 'builder' && <Builder lang={lang} />}
         {lang && mod?.id === 'progress' && <Progress lang={lang} />}
         {lang && mod?.id === 'coach' && <Coach lang={lang} />}
+        {lang && mod?.id === 'roots' && <Roots lang={lang} />}
       </main>
       {lang && (
         <nav className="module-dock" aria-label="Module">
-          {MODULES.map((m, i) => (
+          {modulesFor(lang.id).map((m) => (
             <a
               key={m.id}
               href={href({ lang: lang.id, module: m.id })}
               className={route.module === m.id ? 'active' : ''}
-              style={{ ['--mc' as string]: `var(--c${i + 1})` }}
+              style={{ ['--mc' as string]: `var(--c${MODULE_COLOR[m.id]})` }}
             >
               <Icon name={m.icon} size={20} />
               <span>{m.short}</span>

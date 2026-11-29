@@ -13,6 +13,8 @@ export interface DayLog {
   grammar: number
   sentences: number
   newCards: number
+  roots: number
+  dialogues: number
   xp: number
 }
 
@@ -28,6 +30,10 @@ export interface LangState {
   lists: WordList[]
   grammar: Record<string, { best: number; attempts: number; done: boolean }>
   history: Record<string, DayLog>
+  /** Wurzeln: 1 = entdeckt, jeder richtige Quiz-Treffer +1 */
+  roots: Record<string, number>
+  /** Dialoge: wie oft durchgespielt */
+  dialogues: Record<string, number>
 }
 
 export interface Settings {
@@ -48,11 +54,11 @@ export interface AppState {
 const KEY = 'parlix:v1'
 
 function emptyLang(): LangState {
-  return { cards: {}, custom: [], lists: [], grammar: {}, history: {} }
+  return { cards: {}, custom: [], lists: [], grammar: {}, history: {}, roots: {}, dialogues: {} }
 }
 
 function emptyDay(): DayLog {
-  return { reviews: 0, correct: 0, speaking: 0, grammar: 0, sentences: 0, newCards: 0, xp: 0 }
+  return { reviews: 0, correct: 0, speaking: 0, grammar: 0, sentences: 0, newCards: 0, roots: 0, dialogues: 0, xp: 0 }
 }
 
 const DEFAULT_SETTINGS: Settings = { dailyGoal: 30, showTranslit: true, rate: 0.9, autoPlay: true, newPerDay: 10 }
@@ -77,7 +83,7 @@ function initial(): AppState {
   }
 }
 
-export type ActivityKind = 'review' | 'speaking' | 'grammar' | 'sentence'
+export type ActivityKind = 'review' | 'speaking' | 'grammar' | 'sentence' | 'root' | 'dialogue'
 
 interface StoreApi {
   state: AppState
@@ -113,7 +119,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     (lang: LangId, kind: ActivityKind, opts: { correct?: boolean; xp?: number } = {}) => {
       const day = todayStr()
       updateLang(lang, (s) => {
-        const d = { ...(s.history[day] ?? emptyDay()) }
+        const d = { ...emptyDay(), ...(s.history[day] ?? {}) }
         const ok = opts.correct ?? true
         if (kind === 'review') {
           d.reviews += 1
@@ -125,7 +131,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           if (ok) d.correct += 1
         }
         if (kind === 'sentence') d.sentences += 1
-        const xpBase = kind === 'review' ? 1 : kind === 'sentence' ? 3 : 2
+        if (kind === 'root') {
+          d.roots = (d.roots ?? 0) + 1
+          if (ok) d.correct += 1
+        }
+        if (kind === 'dialogue') d.dialogues = (d.dialogues ?? 0) + 1
+        const xpBase = kind === 'review' ? 1 : kind === 'sentence' ? 3 : kind === 'dialogue' ? 5 : 2
         d.xp += opts.xp ?? (ok ? xpBase + (kind === 'review' ? 1 : 0) : 1)
         return { ...s, history: { ...s.history, [day]: d } }
       })
@@ -201,13 +212,15 @@ export function totals(s: LangState) {
     t.grammar += d.grammar
     t.sentences += d.sentences
     t.newCards += d.newCards ?? 0
+    t.roots += d.roots ?? 0
+    t.dialogues += d.dialogues ?? 0
     t.xp += d.xp
   }
   return t
 }
 
 export function todayLog(s: LangState): DayLog {
-  return s.history[todayStr()] ?? emptyDay()
+  return { ...emptyDay(), ...(s.history[todayStr()] ?? {}) }
 }
 
 export function wordStats(lang: LangId, s: LangState) {

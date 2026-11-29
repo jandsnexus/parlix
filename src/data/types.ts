@@ -1,6 +1,6 @@
 export type LangId = 'fusha' | 'fr' | 'darija'
 export type ThemeId = 'de' | LangId
-export type ModuleId = 'vocab' | 'grammar' | 'builder' | 'progress' | 'coach'
+export type ModuleId = 'vocab' | 'grammar' | 'builder' | 'roots' | 'progress' | 'coach'
 
 export interface Language {
   id: LangId
@@ -30,6 +30,7 @@ export interface Category {
   id: string
   name: string
   icon: string
+  level: 'A1' | 'A2' | 'B1'
 }
 
 export interface Token {
@@ -91,8 +92,60 @@ export interface Explanation {
   a: string
 }
 
+export interface DialogueLine {
+  /** them = Gesprächspartner (wird vorgelesen), you = du sprichst */
+  who: 'them' | 'you'
+  t: string
+  tr?: string
+  de: string
+}
+
+export interface Dialogue {
+  id: string
+  title: string
+  level: 'A1' | 'A2' | 'B1'
+  situation: string
+  lines: DialogueLine[]
+}
+
+export interface RootWord {
+  t: string
+  tr: string
+  de: string
+  /** Muster (Wazn), z. B. fāʿil */
+  p?: string
+}
+
+export interface Root {
+  id: string
+  /** Wurzelbuchstaben mit Bindestrich, z. B. ك-ت-ب */
+  r: string
+  tr: string
+  meaning: string
+  words: RootWord[]
+}
+
+export interface Pattern {
+  id: string
+  t: string
+  tr: string
+  meaning: string
+  examples: RootWord[]
+}
+
+export interface VerbForm {
+  n: string
+  past: string
+  present: string
+  masdar: string
+  tr: string
+  meaning: string
+  example: RootWord
+}
+
 export interface LanguagePack {
   words: Word[]
+  dialogues: Dialogue[]
   grammar: GrammarTopic[]
   build: BuildSentence[]
   distractors: Token[]

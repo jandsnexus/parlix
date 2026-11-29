@@ -1,5 +1,5 @@
 import type { Language } from '../data'
-import { CATEGORIES, PACKS } from '../data'
+import { CATEGORIES, PACKS, ROOTS } from '../data'
 import { Icon } from '../components/Icon'
 import { GoalRing } from './Dashboard'
 import { achievements } from '../lib/goals'
@@ -24,6 +24,37 @@ export default function Progress({ lang }: { lang: Language }) {
   const words = allWords(lang.id, s)
   const ach = achievements(lang.id, s)
   const reached = ach.filter((a) => a.current >= a.target).length
+
+  // Niveau-Einschätzung: gefestigte Wörter + geschaffte Grammatik je Stufe
+  const levels = (['A1', 'A2', 'B1'] as const).map((lv) => {
+    const cats = CATEGORIES.filter((c) => c.level === lv).map((c) => c.id)
+    const lw = words.filter((w) => cats.includes(w.cat))
+    const vocab = lw.length ? lw.filter((w) => isSolid(s.cards[w.id])).length / lw.length : null
+    const gt = g.filter((x) => x.level === lv)
+    const gram = gt.length ? gt.filter((x) => s.grammar[x.id]?.done).length / gt.length : null
+    const parts = [vocab, gram].filter((x): x is number => x !== null)
+    const score = parts.length ? parts.reduce((a, b) => a + b, 0) / parts.length : 0
+    return { lv, score, vocab, gram }
+  })
+  const reachedLevel = [...levels].reverse().find((l) => l.score >= 0.6)
+  const nextLevel = levels.find((l) => l.score < 0.6)
+
+  // Kalender: letzte 12 Wochen
+  const heatDays = lastDays(84)
+  const heatLevel = (xp: number) => (xp >= 40 ? 4 : xp >= 20 ? 3 : xp >= 10 ? 2 : xp > 0 ? 1 : 0)
+  const activeDays = heatDays.filter((d) => (s.history[d]?.xp ?? 0) > 0).length
+
+  // Wo du übst
+  const rootsFound = Object.keys(s.roots ?? {}).filter((k) => ROOTS.some((r) => r.id === k)).length
+  const breakdown = [
+    { icon: 'cards', label: 'Karten', value: t.reviews, c: 1 },
+    { icon: 'flask', label: 'Grammatik', value: t.grammar, c: 2 },
+    { icon: 'blocks', label: 'Sätze', value: t.sentences, c: 3 },
+    { icon: 'mic', label: 'Gesprochen', value: t.speaking, c: 5 },
+    { icon: 'chat', label: 'Dialoge', value: t.dialogues, c: 4 },
+    ...(lang.id === 'fusha' ? [{ icon: 'roots', label: 'Wurzeln', value: t.roots, c: 6 }] : []),
+  ]
+  const maxB = Math.max(1, ...breakdown.map((b) => b.value))
 
   const upcoming = Array.from({ length: 7 }, (_, i) => {
     const day = addDays(todayStr(), i)
@@ -54,6 +85,68 @@ export default function Progress({ lang }: { lang: Language }) {
         <Stat n={5} icon="mic" value={`${t.speaking}`} label="Mal gesprochen" />
         <Stat n={1} icon="blocks" value={`${t.sentences}`} label="Sätze gebaut" />
         <Stat n={2} icon="flask" value={`${gDone}/${g.length}`} label="Grammatik geschafft" />
+      </section>
+
+      <div className="two-col">
+        <section className="card">
+          <h2 className="card-title">
+            <Icon name="target" size={20} /> Dein Niveau
+            <span className="level-badge push">{reachedLevel ? `${reachedLevel.lv} erreicht` : 'Start'}</span>
+          </h2>
+          <p className="muted small">
+            {nextLevel
+              ? `Nächstes Ziel: ${nextLevel.lv}. Dafür zählen gefestigte Wörter und geschaffte Grammatik-Themen dieser Stufe (ab 60 %).`
+              : 'Alle Stufen erreicht – stark! Jetzt heißt es: sprechen, sprechen, sprechen.'}
+          </p>
+          {levels.map((l) => (
+            <div key={l.lv} className="level-row">
+              <span className="level-tag">{l.lv}</span>
+              <span className="bar">
+                <span style={{ width: `${Math.round(l.score * 100)}%` }} />
+              </span>
+              <span className="small muted">{Math.round(l.score * 100)} %</span>
+            </div>
+          ))}
+          {lang.id === 'fusha' && (
+            <p className="small muted">
+              Wurzeln entdeckt: {rootsFound}/{ROOTS.length}
+            </p>
+          )}
+        </section>
+
+        <section className="card">
+          <h2 className="card-title">
+            <Icon name="list" size={20} /> Wo du übst
+          </h2>
+          <ul className="breakdown">
+            {breakdown.map((b) => (
+              <li key={b.label} style={{ ['--mc' as string]: `var(--c${b.c}, var(--accent))` }}>
+                <Icon name={b.icon} size={18} />
+                <span>{b.label}</span>
+                <span className="bar thin">
+                  <span style={{ width: `${(b.value / maxB) * 100}%` }} />
+                </span>
+                <span className="small muted">{b.value}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+
+      <section className="card">
+        <h2 className="card-title">
+          <Icon name="calendar" size={20} /> Letzte 12 Wochen
+          <span className="muted small push">{activeDays} aktive Tage</span>
+        </h2>
+        <div className="heatmap" role="img" aria-label={`${activeDays} aktive Tage in den letzten 12 Wochen`}>
+          {heatDays.map((d) => {
+            const xp = s.history[d]?.xp ?? 0
+            return <span key={d} className={`heat l${heatLevel(xp)} ${d === todayStr() ? 'today' : ''}`} title={`${d}: ${xp} XP`} />
+          })}
+        </div>
+        <div className="heat-legend">
+          weniger <span className="heat" /> <span className="heat l1" /> <span className="heat l2" /> <span className="heat l3" /> <span className="heat l4" /> mehr
+        </div>
       </section>
 
       <div className="two-col">

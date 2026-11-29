@@ -1,5 +1,5 @@
 import type { Language } from '../data'
-import { MODULES, PACKS } from '../data'
+import { MODULE_COLOR, PACKS, ROOTS, modulesFor } from '../data'
 import { Icon } from '../components/Icon'
 import { href } from '../lib/router'
 import { langProgress, streak, todayLog, totals, useStore, wordStats } from '../lib/store'
@@ -44,8 +44,10 @@ export default function Dashboard({ lang }: { lang: Language }) {
     grammar: `${gDone}/${g.length} Themen geschafft`,
     builder: `${tot.sentences} Sätze gebaut`,
     progress: `${langProgress(lang.id, s)} % Gesamtfortschritt`,
-    coach: 'Dein Plan für heute',
+    coach: `${PACKS[lang.id].dialogues.length} Gesprächsszenen · Tagesplan`,
+    roots: `${Object.keys(s.roots ?? {}).filter((k) => ROOTS.some((r) => r.id === k)).length}/${ROOTS.length} Wurzeln entdeckt`,
   }
+  const mods = modulesFor(lang.id)
 
   return (
     <div className="page">
@@ -88,12 +90,12 @@ export default function Dashboard({ lang }: { lang: Language }) {
       </section>
 
       <div className="module-grid">
-        {MODULES.map((m, i) => (
+        {mods.map((m, i) => (
           <a
             key={m.id}
-            className={`module-card ${i < 3 ? 'is-core' : ''}`}
+            className={`module-card ${mods.length === 6 || i < 3 ? 'is-core' : ''}`}
             href={href({ lang: lang.id, module: m.id })}
-            style={{ ['--mc' as string]: `var(--c${i + 1})` }}
+            style={{ ['--mc' as string]: `var(--c${MODULE_COLOR[m.id]})` }}
           >
             <span className="module-icon big">
               <Icon name={m.icon} size={26} />
