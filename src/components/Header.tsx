@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { LangId } from '../data'
 import { LANG_ORDER, LANGUAGES } from '../data'
 import { href } from '../lib/router'
+import { canRecognize, canSpeak, voiceName } from '../lib/speech'
 import { useStore } from '../lib/store'
 import { Icon } from './Icon'
 import { SphereMark } from './SphereMark'
@@ -59,6 +60,20 @@ export function Header({ lang }: { lang: LangId | null }) {
             <span>Neue Wörter pro Tag: {s.newPerDay}</span>
             <input type="range" min={3} max={30} step={1} value={s.newPerDay} onChange={(e) => updateSettings({ newPerDay: Number(e.target.value) })} />
           </label>
+          <div className="voice-status">
+            <strong>Sprechen auf diesem Gerät</strong>
+            {LANG_ORDER.map((id) => {
+              const v = canSpeak() ? voiceName(LANGUAGES[id].speechLang) : null
+              return (
+                <span key={id} className={v ? 'ok' : 'missing'}>
+                  {LANGUAGES[id].name}: {v ? `Stimme „${v}“` : 'keine Stimme installiert'}
+                </span>
+              )
+            })}
+            <span className={canRecognize() ? 'ok' : 'missing'}>
+              Spracherkennung: {canRecognize() ? 'verfügbar' : 'nicht verfügbar – nutze Chrome oder Edge'}
+            </span>
+          </div>
           <button type="button" className="btn btn-ghost" onClick={() => setOpen(false)}>
             Schließen
           </button>

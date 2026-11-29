@@ -33,6 +33,11 @@ export function hasVoiceFor(lang: string): boolean {
   return !!findVoice(lang)
 }
 
+/** Name der Stimme, die für eine Sprache benutzt wird (oder null, wenn keine installiert ist). */
+export function voiceName(lang: string): string | null {
+  return findVoice(lang)?.name ?? null
+}
+
 export function speak(text: string, lang: string, rate = 0.9): void {
   if (!canSpeak()) return
   const clean = text.replace(/[–]/g, ',')

@@ -10,9 +10,40 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Michroma&family=Noto+Naskh+Arabic:wght@400;500;600&display=swap" rel="stylesheet" />
     <title>Parlix – Sprachlabor</title>
+    <style>
+      html, body { margin: 0; background: #06122b; color: #e6f6ff; font-family: Inter, system-ui, sans-serif; }
+      .boot { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; text-align: center; }
+      .boot-word { font-family: Michroma, Inter, sans-serif; letter-spacing: 0.18em; font-size: 22px; }
+      .boot-dot { width: 54px; height: 54px; border-radius: 50%; border: 2px solid rgba(125, 211, 252, 0.25); border-top-color: #7dd3fc; animation: boot-spin 0.9s linear infinite; }
+      .boot-msg { max-width: 460px; color: #9db8d6; font-size: 15px; line-height: 1.6; }
+      .boot-msg code { color: #7dd3fc; }
+      @keyframes boot-spin { to { transform: rotate(360deg); } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Ladebildschirm: wird von React ersetzt, sobald die App startet. Verhindert einen leeren weißen Bildschirm. -->
+    <div id="root">
+      <div class="boot">
+        <div class="boot-dot" aria-hidden="true"></div>
+        <div class="boot-word">PARLIX</div>
+        <p class="boot-msg" id="boot-msg">Dein Sprachlabor wird geladen …</p>
+      </div>
+    </div>
+    <noscript>
+      <p style="text-align:center;color:#9db8d6">Parlix braucht JavaScript. Bitte aktiviere es in deinem Browser.</p>
+    </noscript>
+    <script>
+      // Falls die App nach einigen Sekunden nicht gestartet ist, eine verständliche Meldung statt eines leeren Bildschirms zeigen.
+      setTimeout(function () {
+        if (window.__PARLIX_STARTED__) return
+        var el = document.getElementById('boot-msg')
+        if (!el) return
+        el.innerHTML =
+          'Parlix konnte nicht gestartet werden. Lade die Seite bitte neu.' +
+          '<br><br><small>Hinweis für Admins: Bei GitHub Pages muss unter <code>Settings → Pages → Source</code> ' +
+          '„GitHub Actions“ ausgewählt sein – nicht „Deploy from a branch“.</small>'
+      }, 6000)
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

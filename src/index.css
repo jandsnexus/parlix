@@ -1903,3 +1903,47 @@ select {
     transition: none !important;
   }
 }
+
+/* ============ Fehleranzeige ============ */
+
+.boot-error {
+  min-height: 70vh;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 60px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  justify-content: center;
+}
+.boot-error p {
+  color: var(--muted);
+}
+.boot-error pre {
+  white-space: pre-wrap;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  font-size: 0.85rem;
+  color: var(--bad);
+}
+.boot-error-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.voice-status {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.voice-status .ok {
+  color: var(--ok);
+}
+.voice-status .missing {
+  color: var(--warn);
+}
