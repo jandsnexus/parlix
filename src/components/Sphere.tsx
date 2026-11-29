@@ -2,10 +2,12 @@ import { useEffect, useMemo, useRef } from 'react'
 import type { Detail } from '../lib/sphere'
 import { SphereRenderer, buildGraph, hexToRgb } from '../lib/sphere'
 
-export const DETAILS: Record<'hero' | 'heroLite' | 'medium', Detail> = {
+export const DETAILS: Record<'hero' | 'heroLite' | 'medium' | 'letters' | 'lettersLite', Detail> = {
   hero: { surface: 820, inner: 300 },
   heroLite: { surface: 560, inner: 200, line: 1.1, node: 1.1 },
   medium: { surface: 360, inner: 120, line: 1.2, node: 1.2 },
+  letters: { surface: 460, inner: 150, letters: true },
+  lettersLite: { surface: 330, inner: 110, letters: true, line: 1.1, node: 1.1 },
 }
 
 function readColors() {
@@ -30,8 +32,16 @@ export function Sphere({
   spin = 1,
   className,
   label = 'Parlix-Kugel',
+  charge = 0,
+  flashKey = 0,
+  flashKind = 'success',
 }: {
   detail?: keyof typeof DETAILS
+  /** Anzahl leuchtender Knoten, z. B. Länge des eingegebenen Codes */
+  charge?: number
+  /** Jede Änderung löst eine Rückmeldung aus */
+  flashKey?: number
+  flashKind?: 'error' | 'success'
   animate?: boolean
   rings?: boolean
   introStart?: number | null
@@ -43,15 +53,16 @@ export function Sphere({
 }) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const props = useRef({ introStart, introDuration, energy, spin, rings })
+  const props = useRef({ introStart, introDuration, energy, spin, rings, charge, flashKey, flashKind })
   useEffect(() => {
-    props.current = { introStart, introDuration, energy, spin, rings }
-  }, [introStart, introDuration, energy, spin, rings])
+    props.current = { introStart, introDuration, energy, spin, rings, charge, flashKey, flashKind }
+  }, [introStart, introDuration, energy, spin, rings, charge, flashKey, flashKind])
 
   const chosen = useMemo(() => {
-    if (detail !== 'hero') return detail
     const small = typeof window !== 'undefined' && (window.innerWidth < 600 || (navigator.hardwareConcurrency ?? 8) <= 4)
-    return small ? 'heroLite' : 'hero'
+    if (detail === 'hero') return small ? 'heroLite' : 'hero'
+    if (detail === 'letters') return small ? 'lettersLite' : 'letters'
+    return detail
   }, [detail])
   const graph = useMemo(() => buildGraph(DETAILS[chosen]), [chosen])
 
@@ -69,6 +80,9 @@ export function Sphere({
     let raf = 0
     let visible = true
     let energyNow = props.current.energy
+    let chargeNow = 0
+    let flashSeen = props.current.flashKey
+    document.fonts?.ready.then(() => renderer.makeGlyphSprites())
 
     const frame = (now: number) => {
       const p = props.current
@@ -79,6 +93,14 @@ export function Sphere({
       renderer.energy = energyNow
       renderer.rings = p.rings
       renderer.draw((now - t0) / 1000, intro, dt, p.spin)
+      if (p.charge !== chargeNow) {
+        chargeNow = p.charge
+        renderer.setCharge(chargeNow)
+      }
+      if (p.flashKey !== flashSeen) {
+        flashSeen = p.flashKey
+        renderer.flash(p.flashKind)
+      }
     }
     const loop = (now: number) => {
       frame(now)

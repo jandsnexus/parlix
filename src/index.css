@@ -2059,15 +2059,50 @@ select {
   align-items: center;
   justify-content: center;
   overflow: hidden auto;
-  background: radial-gradient(120% 80% at 50% 30%, #0a2148 0%, #06122b 55%, #030916 100%);
   color: #e6f6ff;
   padding: calc(16px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom));
-  transition: opacity 0.75s ease, filter 0.75s ease;
+}
+.gate-bg {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 80% at 50% 30%, #0a2148 0%, #06122b 55%, #030916 100%);
+  transition: opacity 0.9s ease 0.15s;
 }
 .gate.phase-leaving {
-  opacity: 0;
-  filter: blur(6px);
   pointer-events: none;
+  overflow: visible;
+}
+.gate.phase-leaving .gate-bg,
+.gate.phase-leaving .gate-grid {
+  opacity: 0;
+}
+.gate-grid {
+  transition: opacity 0.6s ease;
+}
+.gate.phase-leaving .gate-status,
+.gate.phase-leaving .gate-bar,
+.gate.phase-leaving .gate-word,
+.gate.phase-leaving .code-panel,
+.gate.phase-leaving .gate-skip {
+  opacity: 0 !important;
+  transform: translateY(10px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+.gate-orb-fly {
+  position: relative;
+  z-index: 2;
+  transform-origin: center center;
+  will-change: transform;
+  transition: opacity 0.4s ease;
+}
+.gate-orb-fly.landed {
+  opacity: 0;
+}
+.brand .sphere-mark {
+  transition: opacity 0.45s ease;
+}
+.gate-active .brand .sphere-mark {
+  opacity: 0;
 }
 .gate-grid {
   position: absolute;
@@ -2092,9 +2127,11 @@ select {
   align-items: center;
   gap: 14px;
 }
+.gate-orb-fly {
+  margin-bottom: -18px;
+}
 .gate-orb {
   width: min(92vw, 420px, 52vh);
-  margin-bottom: -18px;
   animation: float 7s ease-in-out infinite;
 }
 .gate.phase-granted .gate-orb,

@@ -19,7 +19,14 @@ export interface Detail {
   line?: number
   /** Multiplikator für Knotengröße */
   node?: number
+  /** Knoten als Schriftzeichen (Arabisch, Französisch, Latein) */
+  letters?: boolean
 }
+
+/* Zeichenvorrat: Arabisch, französische Sonderzeichen, lateinische Buchstaben */
+const AR = 'ا ب ت ث ج ح خ د ذ ر ز س ش ص ض ط ظ ع غ ف ق ك ل م ن ه و ي'.split(' ')
+const FR = 'é è ê à â ç ô û ù ë ï œ É À Ç'.split(' ')
+const LA = 'a b c d e f g h i j k l m n o p q r s t u v w x y z P L X'.split(' ')
 
 export interface Graph {
   n: number
@@ -216,6 +223,13 @@ export class SphereRenderer {
   rings = true
   /** Radius der Kugel relativ zur kleineren Canvas-Seite */
   radius = 0.34
+  private glyphOf: string[] | null = null
+  private glyphSprites = new Map<string, { norm: HTMLCanvasElement; lit: HTMLCanvasElement }>()
+  private t = 0
+  private lit: { i: number; at: number }[] = []
+  private fading: { i: number; t0: number }[] = []
+  private sparks: { i: number; t0: number; x0: number }[] = []
+  private flashState: { kind: 'error' | 'success'; t0: number } | null = null
 
   private canvas: HTMLCanvasElement
 
@@ -229,6 +243,14 @@ export class SphereRenderer {
     this.sx = new Float32Array(graph.n)
     this.sy = new Float32Array(graph.n)
     this.sd = new Float32Array(graph.n)
+    if (detail.letters) {
+      const r = mulberry32(7)
+      this.glyphOf = Array.from({ length: graph.n }, () => {
+        const x = r()
+        const set = x < 0.45 ? AR : x < 0.72 ? FR : LA
+        return set[Math.floor(r() * set.length)]
+      })
+    }
     this.makeSprites()
     const count = Math.max(6, Math.round(graph.m / 38))
     for (let i = 0; i < count; i++) this.pulses.push(this.newPulse())
@@ -273,6 +295,62 @@ export class SphereRenderer {
       [0.45, rgba(a, 0.08)],
       [1, rgba(a, 0)],
     ])
+    this.makeGlyphSprites()
+  }
+
+  /** Nach dem Laden der Schriften erneut aufrufen, damit die Zeichen in der richtigen Schrift erscheinen */
+  makeGlyphSprites() {
+    if (!this.glyphOf) return
+    this.glyphSprites.clear()
+    const white = { r: 255, g: 255, b: 255 }
+    for (const ch of new Set(this.glyphOf)) {
+      this.glyphSprites.set(ch, { norm: this.glyphSprite(ch, this.node, this.accent, false), lit: this.glyphSprite(ch, white, this.accent, true) })
+    }
+  }
+
+  private glyphSprite(ch: string, fill: RGB, glowC: RGB, strong: boolean): HTMLCanvasElement {
+    const S = 64
+    const c = document.createElement('canvas')
+    c.width = c.height = S
+    const x = c.getContext('2d')!
+    const ar = /[\u0600-\u06FF]/.test(ch)
+    x.font = ar ? '600 40px "Noto Naskh Arabic", "Geeza Pro", serif' : '600 36px Inter, system-ui, sans-serif'
+    x.textAlign = 'center'
+    x.textBaseline = 'middle'
+    x.shadowColor = rgba(glowC, strong ? 1 : 0.85)
+    x.shadowBlur = strong ? 16 : 7
+    x.fillStyle = rgba(fill, 1)
+    x.fillText(ch, S / 2, S / 2 + (ar ? 5 : 2))
+    if (strong) x.fillText(ch, S / 2, S / 2 + (ar ? 5 : 2))
+    return c
+  }
+
+  /** Anzahl leuchtender Knoten (z. B. Länge des eingegebenen Codes) */
+  setCharge(n: number) {
+    const target = Math.max(0, Math.min(48, n))
+    while (this.lit.length < target) {
+      const i = this.pickNode()
+      if (i < 0) break
+      this.sparks.push({ i, t0: this.t, x0: (this.rnd() - 0.5) * 0.3 })
+      this.lit.push({ i, at: this.t + 0.42 })
+    }
+    while (this.lit.length > target) {
+      const e = this.lit.pop()!
+      this.fading.push({ i: e.i, t0: this.t })
+      this.sparks = this.sparks.filter((sp) => sp.i !== e.i)
+    }
+  }
+
+  flash(kind: 'error' | 'success') {
+    this.flashState = { kind, t0: this.t }
+  }
+
+  private pickNode(): number {
+    const taken = new Set(this.lit.map((l) => l.i))
+    const cand: number[] = []
+    for (let i = 0; i < this.g.n; i++) if (!this.g.inner[i] && !taken.has(i) && this.sd[i] > 0.62) cand.push(i)
+    if (!cand.length) return -1
+    return cand[Math.floor(this.rnd() * cand.length)]
   }
 
   private newPulse(): Pulse {
@@ -291,10 +369,15 @@ export class SphereRenderer {
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0)
     ctx.clearRect(0, 0, w, h)
 
+    this.t = t
     const R = Math.min(w, h) * this.radius
     const cx = w / 2
     const cy = h / 2
     const en = this.energy
+    const fl = this.flashState
+    const flP = fl ? (t - fl.t0) / (fl.kind === 'error' ? 0.7 : 1.3) : 1
+    if (fl && flP >= 1) this.flashState = null
+    const flashMul = fl && fl.kind === 'error' && flP < 1 ? 1 - 0.06 * Math.sin(Math.PI * flP) : 1
     const ease = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3)
     const introE = ease(intro)
 
@@ -306,7 +389,7 @@ export class SphereRenderer {
     const cxR = Math.cos(rotX)
     const sxR = Math.sin(rotX)
     const breathe = 1 + Math.sin(t * 0.8) * 0.006 + (en - 1) * 0.03
-    const scale = R * (0.82 + 0.18 * introE) * breathe
+    const scale = R * (0.82 + 0.18 * introE) * breathe * flashMul
     const pos = g.pos
     for (let i = 0; i < g.n; i++) {
       const x = pos[i * 3]
@@ -420,7 +503,12 @@ export class SphereRenderer {
       const al = (0.18 + 0.82 * Math.pow(d, 1.4)) * v * tw
       const s = (hub ? 4.2 : g.inner[i] ? 2 : 2.6) * unit * (0.55 + 0.75 * d) * (1 + (1 - v) * 1.5)
       ctx.globalAlpha = Math.min(1, al)
-      ctx.drawImage(this.dot, this.sx[i] - s, this.sy[i] - s, s * 2, s * 2)
+      const glyph = this.glyphOf ? this.glyphSprites.get(this.glyphOf[i]) : undefined
+      const gs = (hub ? 13.5 : g.inner[i] ? 7 : 10) * unit * (0.5 + 0.8 * d) * (1 + (1 - v) * 1.2)
+      if (glyph && gs >= 4.5) {
+        ctx.globalAlpha = Math.min(1, al * (g.inner[i] ? 0.55 : 1))
+        ctx.drawImage(glyph.norm, this.sx[i] - gs, this.sy[i] - gs, gs * 2, gs * 2)
+      } else ctx.drawImage(this.dot, this.sx[i] - s, this.sy[i] - s, s * 2, s * 2)
       if (v < 1) {
         // Funke beim Verbinden
         const fs = s * 5
@@ -472,6 +560,104 @@ export class SphereRenderer {
         const gs = s * 3
         ctx.globalAlpha = al * 0.5
         ctx.drawImage(this.glow, x - gs, y - gs, gs * 2, gs * 2)
+      }
+    }
+
+    // ---------- Aufgeladene Knoten (Code-Eingabe) ----------
+    if (this.lit.length || this.fading.length || this.sparks.length) {
+      const nd2 = this.node
+      const drawLit = (i: number, lvl: number) => {
+        if (lvl <= 0) return
+        const d = this.sd[i]
+        const gsz = 10 * unit * (0.6 + 0.8 * d)
+        const halo = gsz * 4.2
+        ctx.globalAlpha = Math.min(1, 0.85 * lvl)
+        ctx.drawImage(this.glow, this.sx[i] - halo, this.sy[i] - halo, halo * 2, halo * 2)
+        // Verbindungen des Knotens aufleuchten lassen
+        ctx.strokeStyle = rgba(a, 1)
+        ctx.lineWidth = Math.max(0.9, (R / 220) * lineMul)
+        ctx.globalAlpha = 0.6 * lvl
+        ctx.beginPath()
+        for (const e of g.adj[i]) {
+          const j = g.edges[e * 2] === i ? g.edges[e * 2 + 1] : g.edges[e * 2]
+          ctx.moveTo(this.sx[i], this.sy[i])
+          ctx.lineTo(this.sx[j], this.sy[j])
+        }
+        ctx.stroke()
+        const glyph = this.glyphOf ? this.glyphSprites.get(this.glyphOf[i]) : undefined
+        ctx.globalAlpha = Math.min(1, lvl)
+        if (glyph) ctx.drawImage(glyph.lit, this.sx[i] - gsz * 1.5, this.sy[i] - gsz * 1.5, gsz * 3, gsz * 3)
+        else {
+          const ds = gsz * 0.8
+          ctx.drawImage(this.dot, this.sx[i] - ds, this.sy[i] - ds, ds * 2, ds * 2)
+        }
+      }
+      for (const l of this.lit) drawLit(l.i, Math.min(1, Math.max(0, (t - l.at) / 0.25)))
+      this.fading = this.fading.filter((f) => t - f.t0 < 0.45)
+      for (const f of this.fading) drawLit(f.i, 1 - (t - f.t0) / 0.45)
+      // Funken vom Eingabefeld (unten) zur Kugel
+      this.sparks = this.sparks.filter((sp) => t - sp.t0 < 0.42)
+      for (const sp of this.sparks) {
+        const p = Math.min(1, (t - sp.t0) / 0.42)
+        const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2
+        const x0 = cx + sp.x0 * w
+        const y0 = h * 0.985
+        const x = x0 + (this.sx[sp.i] - x0) * e
+        const y = y0 + (this.sy[sp.i] - y0) * e
+        const e2 = Math.max(0, e - 0.18)
+        const tx = x0 + (this.sx[sp.i] - x0) * e2
+        const ty = y0 + (this.sy[sp.i] - y0) * e2
+        ctx.globalAlpha = 0.9
+        ctx.strokeStyle = rgba(nd2, 1)
+        ctx.lineWidth = Math.max(1, R / 160)
+        ctx.beginPath()
+        ctx.moveTo(tx, ty)
+        ctx.lineTo(x, y)
+        ctx.stroke()
+        const ss = unit * 5
+        ctx.drawImage(this.glow, x - ss * 2.5, y - ss * 2.5, ss * 5, ss * 5)
+        ctx.drawImage(this.dot, x - ss * 0.7, y - ss * 0.7, ss * 1.4, ss * 1.4)
+      }
+    }
+
+    // ---------- Rückmeldung: falsch (rot) / richtig (Lichtwelle) ----------
+    if (fl && flP < 1) {
+      if (fl.kind === 'error') {
+        const k = Math.sin(Math.PI * Math.min(1, flP * 1.4))
+        const rg = ctx.createRadialGradient(cx, cy, 0, cx, cy, rim * 1.1)
+        rg.addColorStop(0, `rgba(255,70,95,${0.05 * k})`)
+        rg.addColorStop(0.8, `rgba(255,70,95,${0.22 * k})`)
+        rg.addColorStop(1, 'rgba(255,70,95,0)')
+        ctx.globalAlpha = 1
+        ctx.fillStyle = rg
+        ctx.beginPath()
+        ctx.arc(cx, cy, rim * 1.1, 0, Math.PI * 2)
+        ctx.fill()
+      } else {
+        for (const [delay, wMul] of [
+          [0, 1],
+          [0.16, 0.6],
+        ] as [number, number][]) {
+          const p = Math.min(1, Math.max(0, (flP * 1.3 - delay) / 1))
+          if (p <= 0 || p >= 1) continue
+          ctx.globalAlpha = (1 - p) * 0.9
+          ctx.strokeStyle = rgba(nd, 1)
+          ctx.lineWidth = (2 + 7 * (1 - p)) * wMul
+          ctx.beginPath()
+          ctx.arc(cx, cy, rim * (0.3 + 1.25 * p), 0, Math.PI * 2)
+          ctx.stroke()
+        }
+        // Welle läuft über die Knoten
+        const waveR = rim * 1.15 * Math.min(1, flP * 1.4)
+        for (let i = 0; i < g.n; i++) {
+          const dist = Math.hypot(this.sx[i] - cx, this.sy[i] - cy)
+          const band = Math.abs(dist - waveR)
+          if (band > rim * 0.12) continue
+          const lv = (1 - band / (rim * 0.12)) * (1 - flP)
+          const hs = unit * 9
+          ctx.globalAlpha = lv
+          ctx.drawImage(this.glow, this.sx[i] - hs, this.sy[i] - hs, hs * 2, hs * 2)
+        }
       }
     }
 

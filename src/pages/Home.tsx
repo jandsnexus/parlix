@@ -26,7 +26,7 @@ export default function Home() {
     <div className="page home">
       <section className="home-hero">
         <div className="home-orb">
-          <Sphere label="Parlix" />
+          <Sphere detail="letters" label="Parlix" />
         </div>
         <div className="home-greet">
           <p className="home-date">{date}</p>

@@ -27,7 +27,16 @@ export function Gate({ locked, onReveal, onDone }: { locked: boolean; onReveal: 
   const [msg, setMsg] = useState('')
   const [cooldown, setCooldown] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
+  const flyRef = useRef<HTMLDivElement>(null)
   const done = useRef(false)
+  const [flash, setFlash] = useState<{ key: number; kind: 'error' | 'success' }>({ key: 0, kind: 'success' })
+  const [landed, setLanded] = useState(false)
+
+  // Header-Logo ausblenden, solange die Kugel hier ist – sie fliegt später dorthin
+  useEffect(() => {
+    document.documentElement.classList.add('gate-active')
+    return () => document.documentElement.classList.remove('gate-active')
+  }, [])
 
   // Fortschritt des Aufladens
   useEffect(() => {
@@ -68,8 +77,34 @@ export function Gate({ locked, onReveal, onDone }: { locked: boolean; onReveal: 
     window.setTimeout(() => {
       onReveal()
       setPhase('leaving')
-      window.setTimeout(onDone, 750)
+      // zwei Frames warten, bis die App (und ihr Logo) im DOM ist
+      requestAnimationFrame(() => requestAnimationFrame(fly))
     }, delay)
+  }
+
+  /** Nahtloser Übergang: die Kugel fliegt an die Stelle des Logos oben links */
+  function fly() {
+    const el = flyRef.current
+    const target = document.querySelector('.brand .sphere-mark')
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (!el || !target || reduce) {
+      document.documentElement.classList.remove('gate-active')
+      window.setTimeout(onDone, 700)
+      return
+    }
+    const a = el.getBoundingClientRect()
+    const b = target.getBoundingClientRect()
+    const visual = a.width * 0.71 * 1.12
+    const sc = (b.width * 0.82) / visual
+    const dx = b.left + b.width / 2 - (a.left + a.width / 2)
+    const dy = b.top + b.height / 2 - (a.top + a.height / 2)
+    el.style.transition = 'transform 1.05s cubic-bezier(0.7, 0, 0.25, 1)'
+    el.style.transform = `translate(${dx}px, ${dy}px) scale(${sc})`
+    window.setTimeout(() => {
+      document.documentElement.classList.remove('gate-active')
+      setLanded(true)
+    }, 980)
+    window.setTimeout(onDone, 1400)
   }
 
   async function submit(e: FormEvent) {
@@ -95,8 +130,10 @@ export function Gate({ locked, onReveal, onDone }: { locked: boolean; onReveal: 
       setUnlocked(true)
       setPhase('granted')
       setMsg('')
+      setFlash((f) => ({ key: f.key + 1, kind: 'success' }))
       leave(1300)
     } else {
+      setFlash((fl) => ({ key: fl.key + 1, kind: 'error' }))
       const f = registerFail()
       setPhase('denied')
       setMsg(f.until > Date.now() ? 'Zu viele Versuche. Bitte kurz warten.' : 'Code ungültig. Versuch es noch einmal.')
@@ -127,10 +164,23 @@ export function Gate({ locked, onReveal, onDone }: { locked: boolean; onReveal: 
         if (!locked && charging) leave(0)
       }}
     >
+      <div className="gate-bg" aria-hidden="true" />
       <div className="gate-grid" aria-hidden="true" />
       <div className="gate-inner">
-        <div className="gate-orb">
-          <Sphere introStart={start} introDuration={duration} energy={energy} spin={phase === 'granted' || phase === 'leaving' ? 3.2 : 1} label="Parlix lädt" />
+        <div ref={flyRef} className={`gate-orb-fly ${landed ? 'landed' : ''}`}>
+          <div className="gate-orb">
+            <Sphere
+              detail="letters"
+              introStart={start}
+              introDuration={duration}
+              energy={energy}
+              spin={phase === 'granted' || phase === 'leaving' ? 3.2 : 1}
+              charge={phase === 'code' || phase === 'checking' || phase === 'granted' || phase === 'leaving' ? code.length || (phase === 'granted' || phase === 'leaving' ? 12 : 0) : 0}
+              flashKey={flash.key}
+              flashKind={flash.kind}
+              label="Parlix lädt"
+            />
+          </div>
         </div>
 
         <div className="gate-status" role="status" aria-live="polite">
