@@ -1,32 +1,47 @@
 import { LANG_ORDER, LANGUAGES, MODULES } from '../data'
 import { Icon } from '../components/Icon'
-import { SphereMark } from '../components/SphereMark'
+import { Sphere } from '../components/Sphere'
 import { href } from '../lib/router'
-import { langProgress, streak, useStore } from '../lib/store'
+import { langProgress, streak, todayLog, useStore } from '../lib/store'
 
 const GREETING = { fusha: 'مَرْحَبًا', fr: 'Bonjour', darija: 'سلام' }
 
+function greeting(d = new Date()) {
+  const h = d.getHours()
+  if (h < 5) return 'Gute Nacht'
+  if (h < 11) return 'Guten Morgen'
+  if (h < 17) return 'Guten Tag'
+  if (h < 22) return 'Guten Abend'
+  return 'Gute Nacht'
+}
+
 export default function Home() {
   const { state } = useStore()
+  const last = state.settings.lastLang
+  const lastLang = last ? LANGUAGES[last] : null
+  const date = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })
+  const xpToday = LANG_ORDER.reduce((sum, id) => sum + todayLog(state.langs[id]).xp, 0)
 
   return (
     <div className="page home">
-      <section className="hero">
-        <div className="hero-copy">
-          <p className="eyebrow">Dein Sprachlabor</p>
-          <h1>
-            Sprich zuerst.
-            <br />
-            <span className="accent-text">Der Rest folgt.</span>
-          </h1>
-          <p className="lead">
-            Parlix kommt von <em>parler</em> – sprechen. Du lernst Vokabeln, Grammatik und Sätze so, dass du sie laut sagen kannst. Lesen und Schreiben laufen im
-            Hintergrund mit.
-          </p>
-          <p className="muted">Wähle oben oder hier eine Sprache, um loszulegen.</p>
+      <section className="home-hero">
+        <div className="home-orb">
+          <Sphere label="Parlix" />
         </div>
-        <div className="hero-art">
-          <SphereMark size={320} nodes={150} animate rings />
+        <div className="home-greet">
+          <p className="home-date">{date}</p>
+          <h1>{greeting()}</h1>
+          <div className="home-meta">
+            <span>
+              <Icon name="bolt" size={15} /> {xpToday} XP heute
+            </span>
+          </div>
+          {lastLang && (
+            <a className={`btn btn-primary btn-lg home-continue theme-${lastLang.id}`} href={href({ lang: lastLang.id })}>
+              Weiter mit {lastLang.name}
+              <Icon name="next" size={18} />
+            </a>
+          )}
         </div>
       </section>
 
@@ -70,7 +85,7 @@ export default function Home() {
 
       <section aria-labelledby="mods-h">
         <h2 id="mods-h" className="section-title">
-          Fünf Module, ein Ziel: sprechen
+          Module
         </h2>
         <div className="module-list">
           {MODULES.map((m, i) => (

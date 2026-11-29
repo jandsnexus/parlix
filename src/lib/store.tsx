@@ -36,6 +36,7 @@ export interface Settings {
   rate: number
   autoPlay: boolean
   newPerDay: number
+  lastLang?: LangId
 }
 
 export interface AppState {

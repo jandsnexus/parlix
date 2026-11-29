@@ -11,6 +11,19 @@ Die Oberfläche ist auf Deutsch. Oben wählst du die Sprache, die du lernen will
 | **Französisch** | Ozeanblau |
 | **Darija** (marokkanisches Arabisch) | Dunkles Blutrot |
 
+## Zugang
+
+Beim Start lädt sich die Parlix-Kugel auf und verbindet sich. Danach fragt die App nach einem **Zugangscode**. Im Quelltext steht nur ein PBKDF2-Hash des Codes, nicht der Code selbst. Auf diesem Gerät bleibt die App danach entsperrt. Über das Zahnrad → **App sperren** lässt sie sich wieder sperren.
+
+> Hinweis: Das ist ein Sichtschutz für eine statische Webseite, kein Server-Login. Echte Zugriffskontrolle bräuchte einen Server oder einen Dienst wie Cloudflare Access.
+
+## App auf dem Home-Bildschirm
+
+- **iPhone (Safari):** Teilen → „Zum Home-Bildschirm“
+- **Android (Chrome):** Menü ⋮ → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“
+
+Das Icon ist die Parlix-Kugel. Neu erzeugen: `npm run dev` starten, dann `npm run icons` (braucht Python mit `playwright` und `pillow`).
+
 ## Die 5 Module
 
 1. **Vokabeln** – Karteikarten (Flashcards) mit Spaced Repetition (vereinfachtes SM-2), Themen-Decks und persönliche Wortlisten mit eigenen Wörtern.

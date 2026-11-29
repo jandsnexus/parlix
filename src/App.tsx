@@ -1,9 +1,11 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { LANGUAGES, MODULES } from './data'
 import { Header } from './components/Header'
 import { Icon } from './components/Icon'
 import { href, useRoute } from './lib/router'
-import { StoreProvider } from './lib/store'
+import { StoreProvider, useStore } from './lib/store'
+import { Gate } from './components/Gate'
+import { isUnlocked } from './lib/lock'
 import Home from './pages/Home'
 import Dashboard from './pages/Dashboard'
 import Vocab from './pages/Vocab'
@@ -17,6 +19,11 @@ const THEME_COLORS = { de: '#06122B', fusha: '#061A10', fr: '#031B2E', darija: '
 function Shell() {
   const route = useRoute()
   const theme = route.lang ?? 'de'
+  const { state, updateSettings } = useStore()
+
+  useEffect(() => {
+    if (route.lang && state.settings.lastLang !== route.lang) updateSettings({ lastLang: route.lang })
+  }, [route.lang, state.settings.lastLang, updateSettings])
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -61,17 +68,41 @@ function Shell() {
           ))}
         </nav>
       )}
-      <footer className="footer">
-        <span>Parlix · Sprechen zuerst. Lesen und Schreiben im Hintergrund.</span>
-      </footer>
     </>
   )
 }
 
+const SPLASH_KEY = 'parlix:splash'
+
 export default function App() {
+  const [locked] = useState(() => !isUnlocked())
+  const [gate, setGate] = useState(() => {
+    if (locked) return true
+    try {
+      return sessionStorage.getItem(SPLASH_KEY) !== '1'
+    } catch {
+      return true
+    }
+  })
+  const [showApp, setShowApp] = useState(!gate)
+
   return (
     <StoreProvider>
-      <Shell />
+      {showApp && <Shell />}
+      {gate && (
+        <Gate
+          locked={locked}
+          onReveal={() => {
+            setShowApp(true)
+            try {
+              sessionStorage.setItem(SPLASH_KEY, '1')
+            } catch {
+              /* egal */
+            }
+          }}
+          onDone={() => setGate(false)}
+        />
+      )}
     </StoreProvider>
   )
 }
