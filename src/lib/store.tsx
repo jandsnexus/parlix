@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { LangId, Word } from '../data'
-import { LANG_ORDER, PACKS } from '../data'
+import { CATEGORIES, LANG_ORDER, PACKS } from '../data'
 import type { Grade, SrsCard } from './srs'
 import { isDue, isSolid, review } from './srs'
 import { addDays, todayStr } from './util'
@@ -187,8 +187,15 @@ export function dueWords(lang: LangId, s: LangState): Word[] {
 
 export function newWords(lang: LangId, s: LangState, limit: number): Word[] {
   const left = Math.max(0, limit - (todayLog(s).newCards ?? 0))
+  const rank = (cat: string) => {
+    const c = CATEGORIES.find((x) => x.id === cat)
+    return c ? { A1: 0, A2: 1, B1: 2 }[c.level] : 3
+  }
   return allWords(lang, s)
     .filter((w) => !s.cards[w.id])
+    .map((w, i) => ({ w, i }))
+    .sort((a, b) => rank(a.w.cat) - rank(b.w.cat) || a.i - b.i)
+    .map((x) => x.w)
     .slice(0, left)
 }
 

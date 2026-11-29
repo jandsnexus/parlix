@@ -197,6 +197,7 @@ export default function Progress({ lang }: { lang: Language }) {
         <ul className="mastery">
           {CATEGORIES.map((c) => {
             const cw = words.filter((w) => w.cat === c.id)
+            if (!cw.length) return null
             const solid = cw.filter((w) => isSolid(s.cards[w.id])).length
             const seen = cw.filter((w) => s.cards[w.id]).length
             return (

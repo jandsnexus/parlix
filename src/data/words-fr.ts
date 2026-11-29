@@ -290,4 +290,143 @@ Es ist heiß | Il fait chaud
 Es ist kalt | Il fait froid
 der Sommer | l'été
 der Winter | l'hiver
+
+# phrases
+Wie heißt du? | Comment tu t'appelles ?
+Woher kommst du? | Tu viens d'où ?
+Ich komme aus Deutschland. | Je viens d'Allemagne.
+Sprechen Sie Deutsch? | Vous parlez allemand ?
+Können Sie das wiederholen? | Vous pouvez répéter ?
+Langsamer, bitte. | Plus lentement, s'il vous plaît.
+Was bedeutet …? | Qu'est-ce que ça veut dire, … ?
+Wie sagt man … auf Französisch? | Comment on dit … en français ?
+Ich weiß nicht. | Je ne sais pas. | | locker: Je sais pas.
+Kein Problem. | Pas de problème.
+Das ist nicht schlimm. | Ce n'est pas grave.
+Bis morgen! | À demain !
+Bis später! | À plus tard ! | | im Chat: À plus / A+
+Schönen Tag noch! | Bonne journée !
+Schönen Abend noch! | Bonne soirée !
+Guten Appetit! | Bon appétit !
+Viel Glück! | Bonne chance !
+Ich habe eine Frage. | J'ai une question.
+Was ist los? | Qu'est-ce qui se passe ?
+Wie spät ist es? | Quelle heure est-il ?
+Es ist drei Uhr. | Il est trois heures.
+
+# shopping
+die Speisekarte | la carte | | das Menü (feste Folge): le menu
+die Rechnung | l'addition
+das Tagesgericht | le plat du jour
+die Vorspeise | l'entrée
+das Hauptgericht | le plat principal
+der Nachtisch | le dessert
+ein Glas Wasser | un verre d'eau
+die Flasche | la bouteille
+der Preis | le prix
+Wie viel kostet das? | Ça coûte combien ?
+Das ist zu teuer. | C'est trop cher.
+Ich schaue nur. | Je regarde seulement.
+die Größe | la taille | | Schuhgröße: la pointure
+anprobieren | essayer
+die Bäckerei | la boulangerie
+der Supermarkt | le supermarché
+Ich hätte gern … | Je voudrais …
+Zum Mitnehmen | À emporter
+
+# travel
+die Fahrkarte | le billet
+der Zug | le train
+das Flugzeug | l'avion | | männlich
+der Koffer | la valise
+der Reisepass | le passeport
+die Abfahrt | le départ
+die Ankunft | l'arrivée
+der Bahnsteig | le quai
+die Wohnung | l'appartement
+das Zimmer frei? | une chambre libre ?
+reservieren | réserver
+der Urlaub | les vacances | | immer Plural
+das Ausland | l'étranger
+der Strand | la plage
+der Stadtplan | le plan
+die Haltestelle | l'arrêt | | Bushaltestelle: l'arrêt de bus
+
+# timeexp
+seit | depuis | | seit zwei Jahren: depuis deux ans
+vor (zeitlich) | il y a | | vor einer Woche: il y a une semaine
+während, … lang | pendant
+in (Zukunft) | dans | | in fünf Minuten: dans cinq minutes
+schon | déjà
+noch | encore
+noch nicht | pas encore
+bald | bientôt
+sofort | tout de suite
+früh | tôt
+spät | tard
+oft | souvent
+selten | rarement
+jeden Tag | tous les jours
+nächste Woche | la semaine prochaine
+letztes Jahr | l'année dernière
+
+# connectors
+zuerst | d'abord
+dann | ensuite | | auch: puis
+schließlich | enfin
+also, deshalb | donc
+dann, also | alors
+trotzdem | quand même
+aber, jedoch | pourtant
+jedoch | cependant | | eher geschrieben
+außerdem | en plus
+zum Beispiel | par exemple
+übrigens | d'ailleurs
+einerseits … andererseits | d'un côté … de l'autre
+obwohl | bien que | | + Subjonctif
+damit | pour que | | + Subjonctif
+während (gleichzeitig) | pendant que
+sobald | dès que
+wenn, als | quand
+falls, wenn | si
+
+# verbs3
+gelingen, schaffen | réussir
+versuchen | essayer
+sich erinnern | se souvenir
+werden | devenir
+glauben | croire
+scheinen | sembler
+erlauben | permettre
+entscheiden | décider
+erklären | expliquer
+zeigen | montrer
+benutzen | utiliser
+vorschlagen | proposer
+bekommen | recevoir
+schicken | envoyer
+treffen | rencontrer
+weitermachen | continuer
+aufhören | arrêter
+vorziehen, lieber mögen | préférer
+mieten | louer
+sich beeilen | se dépêcher
+
+# expressions
+Ich habe Lust auf … | J'ai envie de …
+Ich habe keine Lust. | Je n'ai pas envie.
+Es ist mir egal. | Ça m'est égal.
+Das hängt davon ab. | Ça dépend.
+Ich bin dabei! | Je suis partant !
+Das ist nicht mein Ding. | Ce n'est pas mon truc.
+Keine Ahnung. | Aucune idée.
+Na und? | Et alors ?
+Lass uns gehen! | On y va !
+Mach dir keine Sorgen. | Ne t'inquiète pas.
+Es lohnt sich. | Ça vaut le coup.
+Ich habe es eilig. | Je suis pressé.
+Das stimmt. | C'est vrai.
+Genau! | Exactement !
+Ach so! | Ah bon ?
+Ich bin satt. | J'ai assez mangé.
 `

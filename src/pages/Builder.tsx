@@ -3,13 +3,14 @@ import type { Language, Token } from '../data'
 import { PACKS, PERSONS } from '../data'
 import { Icon } from '../components/Icon'
 import { SpeakPractice, TargetText } from '../components/Speech'
+import { SentenceLab } from '../components/SentenceLab'
 import { useStore } from '../lib/store'
 import { shuffle } from '../lib/util'
 
-type Tab = 'build' | 'combine' | 'errors'
+type Tab = 'lab' | 'build' | 'combine' | 'errors'
 
 export default function Builder({ lang }: { lang: Language }) {
-  const [tab, setTab] = useState<Tab>('build')
+  const [tab, setTab] = useState<Tab>(lang.id === 'fr' ? 'lab' : 'build')
   return (
     <div className="page">
       <header className="page-head">
@@ -19,6 +20,7 @@ export default function Builder({ lang }: { lang: Language }) {
       <div className="tabs" role="tablist">
         {(
           [
+            ...(lang.id === 'fr' ? [['lab', 'Satz-Labor']] : []),
             ['build', 'Satz bauen'],
             ['combine', 'Wörter kombinieren'],
             ['errors', 'Fehler finden'],
@@ -29,6 +31,7 @@ export default function Builder({ lang }: { lang: Language }) {
           </button>
         ))}
       </div>
+      {tab === 'lab' && lang.id === 'fr' && <SentenceLab lang={lang} />}
       {tab === 'build' && <BuildMode key={lang.id} lang={lang} />}
       {tab === 'combine' && <CombineMode key={lang.id} lang={lang} />}
       {tab === 'errors' && <ErrorMode key={lang.id} lang={lang} />}

@@ -54,6 +54,13 @@ export const CATEGORIES: Category[] = [
   { id: 'work', name: 'Lernen & Arbeit', icon: 'book', level: 'A2' },
   { id: 'feelings', name: 'Gefühle & Meinung', icon: 'smile', level: 'A2' },
   { id: 'nature', name: 'Natur & Wetter', icon: 'sun', level: 'A2' },
+  { id: 'phrases', name: 'Sätze für jeden Tag', icon: 'chat', level: 'A1' },
+  { id: 'shopping', name: 'Restaurant & Einkaufen', icon: 'cup', level: 'A2' },
+  { id: 'travel', name: 'Reisen & Wohnen', icon: 'map', level: 'A2' },
+  { id: 'timeexp', name: 'Zeitangaben', icon: 'clock', level: 'A2' },
+  { id: 'connectors', name: 'Verbindungswörter', icon: 'blocks', level: 'B1' },
+  { id: 'verbs3', name: 'Verben für Fortgeschrittene', icon: 'bolt', level: 'B1' },
+  { id: 'expressions', name: 'Redewendungen', icon: 'sparkle', level: 'B1' },
 ]
 
 export const MODULES: { id: ModuleId; name: string; short: string; desc: string; icon: string }[] = [
