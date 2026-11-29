@@ -13,7 +13,7 @@ Die Oberfläche ist auf Deutsch. Oben wählst du die Sprache, die du lernen will
 
 ## Zugang
 
-Beim Start lädt sich die Parlix-Kugel auf und verbindet sich. Danach fragt die App nach einem **Zugangscode**. Im Quelltext steht nur ein PBKDF2-Hash des Codes, nicht der Code selbst. Auf diesem Gerät bleibt die App danach entsperrt. Über das Zahnrad → **App sperren** lässt sie sich wieder sperren.
+Beim Start lädt sich die Parlix-Kugel auf und verbindet sich. Danach fragt die App nach einem **Zugangscode**. Im Quelltext steht nur ein PBKDF2-Hash des Codes, nicht der Code selbst. Entsperrt wird nur bis zum nächsten Neuladen: Beim Wechseln zwischen Sprachen und Modulen bleibt Parlix offen, nach Neuladen, erneutem Öffnen oder mehr als einer Minute im Hintergrund ist wieder der Code nötig. Über das Zahnrad → **App sperren** sperrt man sofort.
 
 > Hinweis: Das ist ein Sichtschutz für eine statische Webseite, kein Server-Login. Echte Zugriffskontrolle bräuchte einen Server oder einen Dienst wie Cloudflare Access.
 

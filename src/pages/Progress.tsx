@@ -47,13 +47,13 @@ export default function Progress({ lang }: { lang: Language }) {
             <p className="muted small">{today.xp >= goal ? 'Erreicht – stark!' : `Noch ${goal - today.xp} XP bis zum Ziel`}</p>
           </div>
         </div>
-        <Stat icon="fire" value={`${st}`} label={st === 1 ? 'Tag Serie' : 'Tage Serie'} />
-        <Stat icon="star" value={`${ws.solid}/${ws.total}`} label="Wörter gefestigt" />
-        <Stat icon="cards" value={`${ws.due}`} label="heute fällig" />
-        <Stat icon="target" value={`${accuracy} %`} label="Trefferquote" />
-        <Stat icon="mic" value={`${t.speaking}`} label="Mal gesprochen" />
-        <Stat icon="blocks" value={`${t.sentences}`} label="Sätze gebaut" />
-        <Stat icon="flask" value={`${gDone}/${g.length}`} label="Grammatik geschafft" />
+        <Stat n={1} icon="fire" value={`${st}`} label={st === 1 ? 'Tag Serie' : 'Tage Serie'} />
+        <Stat n={2} icon="star" value={`${ws.solid}/${ws.total}`} label="Wörter gefestigt" />
+        <Stat n={3} icon="cards" value={`${ws.due}`} label="heute fällig" />
+        <Stat n={4} icon="target" value={`${accuracy} %`} label="Trefferquote" />
+        <Stat n={5} icon="mic" value={`${t.speaking}`} label="Mal gesprochen" />
+        <Stat n={1} icon="blocks" value={`${t.sentences}`} label="Sätze gebaut" />
+        <Stat n={2} icon="flask" value={`${gDone}/${g.length}`} label="Grammatik geschafft" />
       </section>
 
       <div className="two-col">
@@ -166,9 +166,9 @@ export default function Progress({ lang }: { lang: Language }) {
   )
 }
 
-function Stat({ icon, value, label }: { icon: string; value: string; label: string }) {
+function Stat({ icon, value, label, n }: { icon: string; value: string; label: string; n: number }) {
   return (
-    <div className="card stat-card">
+    <div className="card stat-card tinted" style={{ ['--mc' as string]: `var(--c${n})` }}>
       <span className="module-icon">
         <Icon name={icon} size={20} />
       </span>

@@ -17,6 +17,14 @@
   --ink: #04203a;
   --glow: rgba(56, 189, 248, 0.22);
   --node: #e0f7ff;
+  --c1: #7dd3fc;
+  --c2: #a5b4fc;
+  --c3: #67e8f9;
+  --c4: #93c5fd;
+  --c5: #c4b5fd;
+  --blob1: rgba(37, 99, 235, 0.22);
+  --blob2: rgba(99, 102, 241, 0.16);
+  --blob3: rgba(34, 211, 238, 0.08);
 }
 
 [data-theme='fusha'],
@@ -34,6 +42,14 @@
   --ink: #03200f;
   --glow: rgba(46, 139, 87, 0.28);
   --node: #e3f9eb;
+  --c1: #6fcf97;
+  --c2: #2dd4bf;
+  --c3: #a3e4b7;
+  --c4: #34d399;
+  --c5: #c5d86d;
+  --blob1: rgba(22, 128, 74, 0.26);
+  --blob2: rgba(13, 148, 136, 0.16);
+  --blob3: rgba(190, 210, 100, 0.07);
 }
 
 [data-theme='fr'],
@@ -51,6 +67,14 @@
   --ink: #021a2c;
   --glow: rgba(30, 127, 194, 0.3);
   --node: #e2f3fd;
+  --c1: #5ab8f0;
+  --c2: #22d3ee;
+  --c3: #818cf8;
+  --c4: #38bdf8;
+  --c5: #a5c8ff;
+  --blob1: rgba(14, 116, 190, 0.26);
+  --blob2: rgba(79, 70, 229, 0.16);
+  --blob3: rgba(34, 211, 238, 0.09);
 }
 
 [data-theme='darija'],
@@ -68,6 +92,14 @@
   --ink: #2a0508;
   --glow: rgba(155, 27, 42, 0.32);
   --node: #fde7ea;
+  --c1: #e26674;
+  --c2: #ff8a7a;
+  --c3: #f472b6;
+  --c4: #f2a65a;
+  --c5: #c2415a;
+  --blob1: rgba(185, 28, 48, 0.26);
+  --blob2: rgba(190, 24, 93, 0.14);
+  --blob3: rgba(242, 166, 90, 0.08);
 }
 
 :root {
@@ -101,7 +133,10 @@ body {
 
 body {
   min-height: 100vh;
-  background-image: radial-gradient(1200px 600px at 85% -10%, var(--glow), transparent 60%);
+  background-image:
+    radial-gradient(900px 600px at 90% -10%, var(--blob1), transparent 60%),
+    radial-gradient(700px 520px at -10% 30%, var(--blob2), transparent 60%),
+    radial-gradient(800px 600px at 60% 110%, var(--blob3), transparent 60%);
   background-attachment: fixed;
 }
 
@@ -251,9 +286,12 @@ select {
   display: flex;
   gap: 6px;
   margin: 0 auto;
-  padding: 4px;
-  background: var(--surface);
-  border: 1px solid var(--line);
+  padding: 5px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02));
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 24px rgba(0, 0, 0, 0.25);
   border-radius: 999px;
   overflow-x: auto;
   scrollbar-width: none;
@@ -263,41 +301,44 @@ select {
 }
 
 .lang-pill {
+  --pc: #7dd3fc;
   display: inline-flex;
   align-items: center;
   gap: 8px;
   padding: 7px 14px;
   border-radius: 999px;
-  color: var(--muted);
+  border: 1px solid transparent;
+  color: rgba(230, 240, 250, 0.72);
   font-size: 0.9rem;
   font-weight: 500;
   white-space: nowrap;
-  transition: background 0.2s, color 0.2s;
+  transition: background 0.35s ease, color 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+}
+[data-theme-pill='fusha'] {
+  --pc: #4ade80;
+}
+[data-theme-pill='fr'] {
+  --pc: #38a8f0;
+}
+[data-theme-pill='darija'] {
+  --pc: #f05468;
 }
 .lang-pill:hover {
-  color: var(--text);
+  color: #fff;
+  background: color-mix(in srgb, var(--pc) 12%, transparent);
 }
 .lang-pill.active {
-  background: var(--raised);
-  color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: #fff;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--pc) 38%, transparent), color-mix(in srgb, var(--pc) 12%, transparent));
+  border-color: color-mix(in srgb, var(--pc) 55%, transparent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--pc) 35%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 .lang-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-}
-[data-theme-pill='de'] .lang-dot {
-  background: #7dd3fc;
-}
-[data-theme-pill='fusha'] .lang-dot {
-  background: #3fae6c;
-}
-[data-theme-pill='fr'] .lang-dot {
-  background: #2f95d8;
-}
-[data-theme-pill='darija'] .lang-dot {
-  background: #c23445;
+  background: var(--pc);
+  box-shadow: 0 0 8px var(--pc);
 }
 
 .icon-btn {
@@ -402,7 +443,10 @@ select {
 }
 
 .card {
-  background: var(--surface);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--raised) 62%, transparent), color-mix(in srgb, var(--surface) 55%, transparent));
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 30px rgba(0, 0, 0, 0.18);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 22px;
@@ -1797,6 +1841,7 @@ select {
 /* ============ Modul-Dock (unten) ============ */
 
 .module-dock {
+  -webkit-backdrop-filter: blur(14px);
   position: fixed;
   bottom: calc(14px + env(safe-area-inset-bottom));
   left: 50%;
@@ -2322,5 +2367,155 @@ select {
   }
   .gate-inner {
     gap: 10px;
+  }
+}
+
+
+/* ============ Farbakzente pro Modul ============ */
+
+.main {
+  --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
+  --line-strong: color-mix(in srgb, var(--accent) 34%, transparent);
+}
+.main[data-module='vocab'] {
+  --accent: var(--c1);
+}
+.main[data-module='grammar'] {
+  --accent: var(--c2);
+}
+.main[data-module='builder'] {
+  --accent: var(--c3);
+}
+.main[data-module='progress'] {
+  --accent: var(--c4);
+}
+.main[data-module='coach'] {
+  --accent: var(--c5);
+}
+
+.module-card {
+  --mc: var(--accent);
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--mc) 16%, transparent), color-mix(in srgb, var(--surface) 55%, transparent) 70%);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  border-color: color-mix(in srgb, var(--mc) 24%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 30px rgba(0, 0, 0, 0.18);
+}
+.module-card::after {
+  content: '';
+  position: absolute;
+  width: 220px;
+  height: 220px;
+  right: -80px;
+  top: -90px;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--mc) 30%, transparent), transparent 70%);
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+  opacity: 0.7;
+}
+.module-card .module-icon {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--mc) 34%, transparent), color-mix(in srgb, var(--mc) 10%, transparent));
+  color: var(--mc);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.module-card .module-stat {
+  color: var(--mc);
+}
+@media (hover: hover) {
+  .module-card:hover {
+    border-color: color-mix(in srgb, var(--mc) 55%, transparent);
+    background: linear-gradient(150deg, color-mix(in srgb, var(--mc) 24%, transparent), color-mix(in srgb, var(--surface) 55%, transparent) 70%);
+  }
+  .module-card:hover::after {
+    opacity: 1;
+  }
+}
+
+.dash-hero {
+  background:
+    radial-gradient(600px 300px at 100% 0%, color-mix(in srgb, var(--c2) 20%, transparent), transparent 70%),
+    radial-gradient(500px 260px at 0% 100%, color-mix(in srgb, var(--c4) 16%, transparent), transparent 70%),
+    linear-gradient(135deg, color-mix(in srgb, var(--raised) 70%, transparent), color-mix(in srgb, var(--surface) 60%, transparent));
+}
+.dash-hero .chip:nth-child(1) svg {
+  color: var(--c4);
+}
+.dash-hero .chip:nth-child(2) svg {
+  color: var(--c1);
+}
+.dash-hero .chip:nth-child(3) svg {
+  color: var(--c2);
+}
+
+.module-dock a {
+  --mc: var(--accent);
+}
+.module-dock a.active {
+  background: linear-gradient(135deg, var(--mc), color-mix(in srgb, var(--mc) 70%, #000));
+  color: var(--ink);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--mc) 40%, transparent);
+}
+.module-dock a:not(.active) svg {
+  color: color-mix(in srgb, var(--mc) 80%, var(--muted));
+}
+.module-dock {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02)), color-mix(in srgb, var(--bg) 70%, transparent);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+
+.module-line .module-icon {
+  background: color-mix(in srgb, var(--mc, var(--accent)) 16%, transparent);
+  color: var(--mc, var(--accent));
+}
+.module-line {
+  background: linear-gradient(150deg, color-mix(in srgb, var(--mc, var(--accent)) 8%, transparent), color-mix(in srgb, var(--surface) 55%, transparent) 70%);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+/* Karten mit eigenem Farbton (Themen, Decks, Statistik) */
+.card.tinted {
+  background: linear-gradient(155deg, color-mix(in srgb, var(--mc) 12%, transparent), color-mix(in srgb, var(--surface) 55%, transparent) 65%);
+  border-color: color-mix(in srgb, var(--mc) 22%, transparent);
+}
+.card.tinted .module-icon,
+.card.tinted .badge {
+  background: color-mix(in srgb, var(--mc) 18%, transparent);
+  color: var(--mc);
+}
+.card.tinted .bar > span,
+.card.tinted .btn-primary {
+  background: var(--mc);
+}
+.card.tinted .module-stat {
+  color: var(--mc);
+}
+@media (hover: hover) {
+  .topic-card.tinted:hover {
+    border-color: color-mix(in srgb, var(--mc) 60%, transparent);
+  }
+}
+
+@media (max-width: 700px) {
+  .dash-hero {
+    position: relative;
+  }
+  .dash-hero .goal-ring {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    width: 86px;
+    height: 86px;
+  }
+  .dash-hero > div {
+    width: 100%;
+  }
+  .dash-hero .eyebrow,
+  .dash-hero .dash-hello {
+    padding-right: 96px;
   }
 }

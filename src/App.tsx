@@ -5,7 +5,7 @@ import { Icon } from './components/Icon'
 import { href, useRoute } from './lib/router'
 import { StoreProvider, useStore } from './lib/store'
 import { Gate } from './components/Gate'
-import { isUnlocked } from './lib/lock'
+import { isUnlocked, setUnlocked } from './lib/lock'
 import Home from './pages/Home'
 import Dashboard from './pages/Dashboard'
 import Vocab from './pages/Vocab'
@@ -39,7 +39,7 @@ function Shell() {
   return (
     <>
       <Header lang={route.lang} />
-      <main className="main">
+      <main className="main" data-module={route.module ?? undefined}>
         {lang && mod && (
           <nav className="crumbs" aria-label="Brotkrümel">
             <a href={href({ lang: lang.id })}>
@@ -60,8 +60,13 @@ function Shell() {
       </main>
       {lang && (
         <nav className="module-dock" aria-label="Module">
-          {MODULES.map((m) => (
-            <a key={m.id} href={href({ lang: lang.id, module: m.id })} className={route.module === m.id ? 'active' : ''}>
+          {MODULES.map((m, i) => (
+            <a
+              key={m.id}
+              href={href({ lang: lang.id, module: m.id })}
+              className={route.module === m.id ? 'active' : ''}
+              style={{ ['--mc' as string]: `var(--c${i + 1})` }}
+            >
               <Icon name={m.icon} size={20} />
               <span>{m.short}</span>
             </a>
@@ -72,37 +77,45 @@ function Shell() {
   )
 }
 
-const SPLASH_KEY = 'parlix:splash'
+/** Nach so langer Zeit im Hintergrund (z. B. App gewechselt) wird wieder gesperrt */
+const RELOCK_AFTER_MS = 60_000
 
 export default function App() {
-  const [locked] = useState(() => !isUnlocked())
-  const [gate, setGate] = useState(() => {
-    if (locked) return true
-    try {
-      return sessionStorage.getItem(SPLASH_KEY) !== '1'
-    } catch {
-      return true
+  // Bei jedem Neuladen / Öffnen ist Parlix gesperrt. Entsperrt wird nur im Arbeitsspeicher.
+  const [gateKey, setGateKey] = useState(0)
+  const [gate, setGate] = useState(true)
+  const [showApp, setShowApp] = useState(false)
+
+  useEffect(() => {
+    const lock = () => {
+      setUnlocked(false)
+      setShowApp(false)
+      setGate(true)
+      setGateKey((k) => k + 1)
     }
-  })
-  const [showApp, setShowApp] = useState(!gate)
+    window.addEventListener('parlix:lock', lock)
+    let hiddenAt = 0
+    const onVis = () => {
+      if (document.hidden) hiddenAt = Date.now()
+      else if (hiddenAt && Date.now() - hiddenAt > RELOCK_AFTER_MS && isUnlocked()) lock()
+    }
+    document.addEventListener('visibilitychange', onVis)
+    // iOS: Seite aus dem Zwischenspeicher wiederhergestellt → sperren
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) lock()
+    }
+    window.addEventListener('pageshow', onShow)
+    return () => {
+      window.removeEventListener('parlix:lock', lock)
+      document.removeEventListener('visibilitychange', onVis)
+      window.removeEventListener('pageshow', onShow)
+    }
+  }, [])
 
   return (
     <StoreProvider>
       {showApp && <Shell />}
-      {gate && (
-        <Gate
-          locked={locked}
-          onReveal={() => {
-            setShowApp(true)
-            try {
-              sessionStorage.setItem(SPLASH_KEY, '1')
-            } catch {
-              /* egal */
-            }
-          }}
-          onDone={() => setGate(false)}
-        />
-      )}
+      {gate && <Gate key={gateKey} locked onReveal={() => setShowApp(true)} onDone={() => setGate(false)} />}
     </StoreProvider>
   )
 }

@@ -28,7 +28,12 @@ function TopicList({ lang, topics }: { lang: Language; topics: GrammarTopic[] })
         {topics.map((t, i) => {
           const r = g[t.id]
           return (
-            <a key={t.id} href={href({ lang: lang.id, module: 'grammar', sub: t.id })} className={`card topic-card ${r?.done ? 'done' : ''}`}>
+            <a
+              key={t.id}
+              href={href({ lang: lang.id, module: 'grammar', sub: t.id })}
+              className={`card topic-card tinted ${r?.done ? 'done' : ''}`}
+              style={{ ['--mc' as string]: `var(--c${(i % 5) + 1})` }}
+            >
               <div className="topic-top">
                 <span className="topic-num">{String(i + 1).padStart(2, '0')}</span>
                 <span className="badge">{t.level}</span>

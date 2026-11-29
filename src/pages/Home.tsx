@@ -89,7 +89,7 @@ export default function Home() {
         </h2>
         <div className="module-list">
           {MODULES.map((m, i) => (
-            <div key={m.id} className="module-line">
+            <div key={m.id} className="module-line" style={{ ['--mc' as string]: `var(--c${i + 1})` }}>
               <span className="module-num">0{i + 1}</span>
               <span className="module-icon">
                 <Icon name={m.icon} size={22} />

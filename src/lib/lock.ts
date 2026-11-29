@@ -8,7 +8,8 @@
 const SALT = 'parlix:zugang:v1:7f3a9c2e5b81'
 const ITERATIONS = 150000
 const HASH = '0b2c63cd56536178fbfb00adaed69911b4a855c19a1636b6b723434fec2c8859'
-const KEY = 'parlix:zugang'
+/** Entsperrt nur für diese Sitzung im Arbeitsspeicher – nach Neuladen ist wieder der Code nötig */
+let unlocked = false
 
 function toHex(buf: ArrayBuffer): string {
   return Array.from(new Uint8Array(buf))
@@ -26,20 +27,18 @@ export async function checkCode(code: string): Promise<boolean> {
 }
 
 export function isUnlocked(): boolean {
-  try {
-    return localStorage.getItem(KEY) === HASH.slice(0, 24)
-  } catch {
-    return false
-  }
+  return unlocked
 }
 
 export function setUnlocked(on: boolean): void {
-  try {
-    if (on) localStorage.setItem(KEY, HASH.slice(0, 24))
-    else localStorage.removeItem(KEY)
-  } catch {
-    /* Speicher nicht verfügbar */
-  }
+  unlocked = on
+}
+
+/** Alte, dauerhaft gespeicherte Freischaltung aus früheren Versionen entfernen */
+try {
+  localStorage.removeItem('parlix:zugang')
+} catch {
+  /* egal */
 }
 
 /* Einfache Bremse gegen Durchprobieren */

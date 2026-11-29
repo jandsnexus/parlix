@@ -290,13 +290,13 @@ function Decks({ lang, onStart }: { lang: Language; onStart: (s: { title: string
 
   return (
     <div className="deck-grid">
-      {CATEGORIES.map((cat) => {
+      {CATEGORIES.map((cat, ci) => {
         const ws = words.filter((w) => w.cat === cat.id)
         const solid = ws.filter((w) => isSolid(s.cards[w.id])).length
         const seen = ws.filter((w) => s.cards[w.id]).length
         const isOpen = open === cat.id
         return (
-          <section key={cat.id} className={`card deck ${isOpen ? 'open' : ''}`}>
+          <section key={cat.id} className={`card deck tinted ${isOpen ? 'open' : ''}`} style={{ ['--mc' as string]: `var(--c${(ci % 5) + 1})` }}>
             <div className="deck-head">
               <span className="module-icon">
                 <Icon name={cat.icon} size={20} />

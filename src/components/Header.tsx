@@ -3,7 +3,6 @@ import type { LangId } from '../data'
 import { LANG_ORDER, LANGUAGES } from '../data'
 import { href } from '../lib/router'
 import { canRecognize, canSpeak, voiceName } from '../lib/speech'
-import { setUnlocked } from '../lib/lock'
 import { useStore } from '../lib/store'
 import { Icon } from './Icon'
 import { SphereMark } from './SphereMark'
@@ -83,13 +82,8 @@ export function Header({ lang }: { lang: LangId | null }) {
               type="button"
               className="btn btn-ghost"
               onClick={() => {
-                setUnlocked(false)
-                try {
-                  sessionStorage.removeItem('parlix:splash')
-                } catch {
-                  /* egal */
-                }
-                window.location.reload()
+                setOpen(false)
+                window.dispatchEvent(new Event('parlix:lock'))
               }}
             >
               <Icon name="logout" size={16} /> App sperren

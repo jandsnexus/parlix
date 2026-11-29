@@ -89,7 +89,12 @@ export default function Dashboard({ lang }: { lang: Language }) {
 
       <div className="module-grid">
         {MODULES.map((m, i) => (
-          <a key={m.id} className={`module-card ${i < 3 ? 'is-core' : ''}`} href={href({ lang: lang.id, module: m.id })}>
+          <a
+            key={m.id}
+            className={`module-card ${i < 3 ? 'is-core' : ''}`}
+            href={href({ lang: lang.id, module: m.id })}
+            style={{ ['--mc' as string]: `var(--c${i + 1})` }}
+          >
             <span className="module-icon big">
               <Icon name={m.icon} size={26} />
             </span>
