@@ -1,0 +1,52 @@
+# Parlix – dein Sprachlabor
+
+**Parlix** kommt von *parler* – sprechen. Die App bringt dir Sprachen so bei, dass du sie **laut sagen** kannst. Lesen und Schreiben laufen im Hintergrund mit.
+
+Die Oberfläche ist auf Deutsch. Oben wählst du die Sprache, die du lernen willst – jede hat ihr eigenes Farbthema:
+
+| Sprache | Thema |
+|---|---|
+| Startseite (Deutsch) | Dunkelblau / Navy |
+| **Fuṣḥā** (Hocharabisch, MSA) | Waldgrün |
+| **Französisch** | Ozeanblau |
+| **Darija** (marokkanisches Arabisch) | Dunkles Blutrot |
+
+## Die 5 Module
+
+1. **Vokabeln** – Karteikarten (Flashcards) mit Spaced Repetition (vereinfachtes SM-2), Themen-Decks und persönliche Wortlisten mit eigenen Wörtern.
+2. **Grammar Lab** – Regeln, Konjugationstabellen zum Anhören, Bindewörter, Satzbau, Sprechübungen und interaktive Quizze.
+3. **Sentence Builder** – Sätze aus Wortkacheln bauen, Person + Verb + Objekt kombinieren und Fehler in Sätzen erkennen.
+4. **Progress** – Tagesziel (XP), Serie, Trefferquote, 7-Tage-Verlauf, Wiederholungsplan, Wortschatz pro Thema und Lernziele.
+5. **Language Coach** – persönlicher Tagesplan, Sprech-Challenge, schwierigste Wörter, Tipp des Tages und Erklärungen.
+
+## Sprechen
+
+- **Anhören:** Sprachausgabe über die Web Speech API (`ar-SA`, `fr-FR`, `ar-MA`).
+- **Nachsprechen:** Spracherkennung im Browser (Chrome / Edge). Parlix vergleicht das Gehörte mit dem Zielsatz und gibt eine Punktzahl.
+- In Browsern ohne Spracherkennung bewertest du dich selbst.
+
+Arabische Texte werden immer mit Vokalzeichen (Ḥarakāt) und optionaler Umschrift angezeigt. Die Umschrift lässt sich in den Einstellungen (Zahnrad) ausschalten.
+
+## Starten
+
+```bash
+npm install
+npm run dev      # Entwicklungsserver
+npm run build    # Produktions-Build nach dist/
+```
+
+Der Fortschritt wird lokal im Browser gespeichert (`localStorage`), es gibt kein Konto und keinen Server.
+
+## Veröffentlichen
+
+Der Workflow `.github/workflows/deploy.yml` baut die App bei jedem Push auf `main` und veröffentlicht sie über GitHub Pages. Einmalig in den Repo-Einstellungen unter **Settings → Pages → Source** „GitHub Actions“ auswählen.
+
+## Neue Sprache hinzufügen
+
+1. `src/data/<sprache>.ts` nach dem Vorbild von `fr.ts` anlegen (Wörter, Grammatik, Sätze, Fehlersätze, Kombinationen, Erklärungen).
+2. In `src/data/types.ts` die `LangId` erweitern und in `src/data/languages.ts` + `src/data/index.ts` eintragen.
+3. In `src/index.css` ein Farbthema `[data-theme='<id>']` ergänzen.
+
+## Technik
+
+React 19, TypeScript, Vite – ohne weitere Abhängigkeiten.
