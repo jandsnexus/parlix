@@ -5,7 +5,7 @@ import { href } from '../lib/router'
 import { canRecognize, canSpeak, voiceName } from '../lib/speech'
 import { useStore } from '../lib/store'
 import { Icon } from './Icon'
-import { SphereMark } from './SphereMark'
+import { Sphere } from './Sphere'
 
 export function Header({ lang }: { lang: LangId | null }) {
   const [open, setOpen] = useState(false)
@@ -16,7 +16,9 @@ export function Header({ lang }: { lang: LangId | null }) {
     <header className="topbar">
       <div className="topbar-inner">
         <a className="brand" href={href({})} aria-label="Parlix Startseite">
-          <SphereMark size={34} nodes={70} />
+          <span className="brand-orb">
+            <Sphere detail="mini" rings={false} radius={0.44} spin={0.6} label="Parlix" />
+          </span>
           <span className="brand-word">PARLIX</span>
         </a>
 

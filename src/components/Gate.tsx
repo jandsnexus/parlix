@@ -28,14 +28,16 @@ export function Gate({ locked, onReveal, onDone }: { locked: boolean; onReveal: 
   const [cooldown, setCooldown] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const flyRef = useRef<HTMLDivElement>(null)
+  const orbRef = useRef<HTMLDivElement>(null)
   const done = useRef(false)
   const [flash, setFlash] = useState<{ key: number; kind: 'error' | 'success' }>({ key: 0, kind: 'success' })
   const [landed, setLanded] = useState(false)
 
   // Header-Logo ausblenden, solange die Kugel hier ist – sie fliegt später dorthin
   useEffect(() => {
-    document.documentElement.classList.add('gate-active')
-    return () => document.documentElement.classList.remove('gate-active')
+    const root = document.documentElement
+    root.classList.add('gate-active', 'gate-hold')
+    return () => root.classList.remove('gate-active', 'gate-hold')
   }, [])
 
   // Fortschritt des Aufladens
@@ -75,36 +77,59 @@ export function Gate({ locked, onReveal, onDone }: { locked: boolean; onReveal: 
     if (done.current) return
     done.current = true
     window.setTimeout(() => {
+      settleOrb()
       onReveal()
       setPhase('leaving')
       // zwei Frames warten, bis die App (und ihr Logo) im DOM ist
-      requestAnimationFrame(() => requestAnimationFrame(fly))
+      requestAnimationFrame(() => requestAnimationFrame(() => window.setTimeout(fly, 380)))
     }, delay)
   }
 
-  /** Nahtloser Übergang: die Kugel fliegt an die Stelle des Logos oben links */
+  /** Schwebebewegung sanft anhalten und zur Mitte zurückführen */
+  function settleOrb() {
+    const orb = orbRef.current
+    if (!orb) return
+    const now = getComputedStyle(orb).transform
+    orb.style.animation = 'none'
+    orb.style.transform = now === 'none' ? '' : now
+    void orb.offsetWidth
+    orb.style.transition = 'transform 0.38s cubic-bezier(0.33, 0, 0.2, 1)'
+    orb.style.transform = 'none'
+  }
+
+  /** Nahtloser Übergang: die Kugel gleitet an die Stelle des Logos oben links */
   function fly() {
     const el = flyRef.current
-    const target = document.querySelector('.brand .sphere-mark')
+    const orb = orbRef.current
+    const target = document.querySelector('.brand .brand-orb')
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    if (!el || !target || reduce) {
-      document.documentElement.classList.remove('gate-active')
-      window.setTimeout(onDone, 700)
+    const land = () => {
+      document.documentElement.classList.remove('gate-active', 'gate-hold')
+      setLanded(true)
+      window.setTimeout(onDone, 520)
+    }
+    if (!el || !orb || !target || reduce) {
+      land()
       return
     }
-    const a = el.getBoundingClientRect()
+    const a = orb.getBoundingClientRect()
     const b = target.getBoundingClientRect()
-    const visual = a.width * 0.71 * 1.12
-    const sc = (b.width * 0.82) / visual
+    // sichtbarer Kugeldurchmesser: Gate 0.68 × Breite, Logo 0.88 × Breite
+    const sc = (b.width * 0.88) / (a.width * 0.68)
     const dx = b.left + b.width / 2 - (a.left + a.width / 2)
     const dy = b.top + b.height / 2 - (a.top + a.height / 2)
-    el.style.transition = 'transform 1.05s cubic-bezier(0.7, 0, 0.25, 1)'
-    el.style.transform = `translate(${dx}px, ${dy}px) scale(${sc})`
-    window.setTimeout(() => {
-      document.documentElement.classList.remove('gate-active')
-      setLanded(true)
-    }, 980)
-    window.setTimeout(onDone, 1400)
+    el.style.transition = 'transform 1s cubic-bezier(0.65, 0, 0.35, 1)'
+    el.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${sc})`
+    // Inhalt blendet schon ein, während die Kugel die letzte Strecke gleitet
+    window.setTimeout(() => document.documentElement.classList.remove('gate-hold'), 560)
+    let finished = false
+    const finish = () => {
+      if (finished) return
+      finished = true
+      land()
+    }
+    el.addEventListener('transitionend', (ev) => ev.propertyName === 'transform' && finish(), { once: true })
+    window.setTimeout(finish, 1080)
   }
 
   async function submit(e: FormEvent) {
@@ -131,7 +156,7 @@ export function Gate({ locked, onReveal, onDone }: { locked: boolean; onReveal: 
       setPhase('granted')
       setMsg('')
       setFlash((f) => ({ key: f.key + 1, kind: 'success' }))
-      leave(1300)
+      leave(1000)
     } else {
       setFlash((fl) => ({ key: fl.key + 1, kind: 'error' }))
       const f = registerFail()
@@ -155,7 +180,8 @@ export function Gate({ locked, onReveal, onDone }: { locked: boolean; onReveal: 
         ? 'Verbunden'
         : 'Gesichert · Zugangscode erforderlich'
 
-  const energy = phase === 'granted' || phase === 'leaving' ? 2.6 : phase === 'denied' ? 0.5 : phase === 'checking' ? 1.5 : 1
+  const energy = phase === 'granted' ? 2 : phase === 'leaving' ? 1.1 : phase === 'denied' ? 0.5 : phase === 'checking' ? 1.5 : 1
+  const leaving = phase === 'leaving'
 
   return (
     <div
@@ -168,14 +194,15 @@ export function Gate({ locked, onReveal, onDone }: { locked: boolean; onReveal: 
       <div className="gate-grid" aria-hidden="true" />
       <div className="gate-inner">
         <div ref={flyRef} className={`gate-orb-fly ${landed ? 'landed' : ''}`}>
-          <div className="gate-orb">
+          <div ref={orbRef} className="gate-orb">
             <Sphere
               detail="letters"
               introStart={start}
               introDuration={duration}
               energy={energy}
-              spin={phase === 'granted' || phase === 'leaving' ? 3.2 : 1}
-              charge={phase === 'code' || phase === 'checking' || phase === 'granted' || phase === 'leaving' ? code.length || (phase === 'granted' || phase === 'leaving' ? 12 : 0) : 0}
+              spin={phase === 'granted' ? 1.8 : leaving ? 0.8 : 1}
+              rings={!leaving}
+              charge={phase === 'code' || phase === 'checking' ? code.length : phase === 'granted' ? 12 : 0}
               flashKey={flash.key}
               flashKind={flash.kind}
               label="Parlix lädt"
@@ -229,9 +256,9 @@ export function Gate({ locked, onReveal, onDone }: { locked: boolean; onReveal: 
               </button>
               <span className="code-scan" aria-hidden="true" />
             </div>
-            <button type="submit" className="code-go" disabled={charging || phase === 'checking' || phase === 'granted' || cooldown > 0}>
-              {phase === 'checking' ? 'Prüfe …' : phase === 'granted' ? 'Willkommen' : cooldown > 0 ? `Gesperrt · ${cooldown}s` : 'Entsperren'}
-              {phase !== 'checking' && phase !== 'granted' && cooldown === 0 && <Icon name="next" size={18} />}
+            <button type="submit" className="code-go" disabled={charging || phase === 'checking' || phase === 'granted' || leaving || cooldown > 0}>
+              {phase === 'checking' ? 'Prüfe …' : phase === 'granted' || leaving ? 'Willkommen' : cooldown > 0 ? `Gesperrt · ${cooldown}s` : 'Entsperren'}
+              {phase !== 'checking' && phase !== 'granted' && !leaving && cooldown === 0 && <Icon name="next" size={18} />}
             </button>
             <p id="parlix-code-msg" className="code-msg">
               {msg}

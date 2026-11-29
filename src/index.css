@@ -2066,7 +2066,7 @@ select {
   position: absolute;
   inset: 0;
   background: radial-gradient(120% 80% at 50% 30%, #0a2148 0%, #06122b 55%, #030916 100%);
-  transition: opacity 0.9s ease 0.15s;
+  transition: opacity 0.85s cubic-bezier(0.4, 0, 0.2, 1) 0.55s;
 }
 .gate.phase-leaving {
   pointer-events: none;
@@ -2077,7 +2077,7 @@ select {
   opacity: 0;
 }
 .gate-grid {
-  transition: opacity 0.6s ease;
+  transition: opacity 0.5s ease;
 }
 .gate.phase-leaving .gate-status,
 .gate.phase-leaving .gate-bar,
@@ -2085,8 +2085,8 @@ select {
 .gate.phase-leaving .code-panel,
 .gate.phase-leaving .gate-skip {
   opacity: 0 !important;
-  transform: translateY(10px);
-  transition: opacity 0.35s ease, transform 0.35s ease;
+  transform: translateY(6px);
+  transition: opacity 0.3s ease, transform 0.3s ease;
 }
 .gate-orb-fly {
   position: relative;
@@ -2097,12 +2097,32 @@ select {
 }
 .gate-orb-fly.landed {
   opacity: 0;
+  transition: opacity 0.32s ease;
 }
-.brand .sphere-mark {
-  transition: opacity 0.45s ease;
+.brand-orb {
+  display: block;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  transition: opacity 0.32s ease;
 }
-.gate-active .brand .sphere-mark {
+.gate-active .brand-orb {
   opacity: 0;
+  transition: none;
+}
+/* App-Inhalt erscheint erst, wenn die Kugel gelandet ist */
+.main,
+.module-dock {
+  transition: opacity 0.6s ease, transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.gate-hold .main {
+  opacity: 0;
+  transform: translateY(10px);
+  transition: none;
+}
+.gate-hold .module-dock {
+  opacity: 0;
+  transition: none;
 }
 .gate-grid {
   position: absolute;
@@ -2134,15 +2154,6 @@ select {
   width: min(92vw, 420px, 52vh);
   animation: float 7s ease-in-out infinite;
 }
-.gate.phase-granted .gate-orb,
-.gate.phase-leaving .gate-orb {
-  animation: orb-zoom 1.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-@keyframes orb-zoom {
-  to {
-    transform: scale(1.12);
-  }
-}
 .gate.phase-denied .gate-orb {
   animation: shake 0.45s ease;
 }
@@ -2169,7 +2180,8 @@ select {
   background: #fb8f8f;
   box-shadow: 0 0 10px #fb8f8f;
 }
-.gate.phase-granted .gate-status-dot {
+.gate.phase-granted .gate-status-dot,
+.gate.is-locked.phase-leaving .gate-status-dot {
   background: #6ee7a8;
   box-shadow: 0 0 12px #6ee7a8;
 }
@@ -2233,7 +2245,8 @@ select {
   animation: shake 0.45s ease;
   border-color: rgba(251, 143, 143, 0.5);
 }
-.gate.phase-granted .code-panel {
+.gate.phase-granted .code-panel,
+.gate.phase-leaving .code-panel {
   border-color: rgba(110, 231, 168, 0.5);
 }
 @keyframes shake {
@@ -2387,7 +2400,8 @@ select {
   opacity: 0.55;
   cursor: default;
 }
-.gate.phase-granted .code-go {
+.gate.phase-granted .code-go,
+.gate.phase-leaving .code-go {
   background: #6ee7a8;
   color: #04210f;
   opacity: 1;

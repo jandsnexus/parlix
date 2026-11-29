@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef } from 'react'
 import type { Detail } from '../lib/sphere'
 import { SphereRenderer, buildGraph, hexToRgb } from '../lib/sphere'
 
-export const DETAILS: Record<'hero' | 'heroLite' | 'medium' | 'letters' | 'lettersLite', Detail> = {
+export const DETAILS: Record<'hero' | 'heroLite' | 'medium' | 'letters' | 'lettersLite' | 'mini', Detail> = {
   hero: { surface: 820, inner: 300 },
   heroLite: { surface: 560, inner: 200, line: 1.1, node: 1.1 },
   medium: { surface: 360, inner: 120, line: 1.2, node: 1.2 },
-  letters: { surface: 460, inner: 150, letters: true },
-  lettersLite: { surface: 330, inner: 110, letters: true, line: 1.1, node: 1.1 },
+  letters: { surface: 900, inner: 360, letters: true },
+  lettersLite: { surface: 620, inner: 240, letters: true, line: 1.05, node: 1.05 },
+  mini: { surface: 150, inner: 30, line: 3, node: 5 },
 }
 
 function readColors() {
@@ -35,7 +36,10 @@ export function Sphere({
   charge = 0,
   flashKey = 0,
   flashKind = 'success',
+  radius,
 }: {
+  /** Anteil der Kugel an der Fläche (Standard 0.34) */
+  radius?: number
   detail?: keyof typeof DETAILS
   /** Anzahl leuchtender Knoten, z. B. Länge des eingegebenen Codes */
   charge?: number
@@ -73,6 +77,7 @@ export function Sphere({
     const renderer = new SphereRenderer(canvas, graph, DETAILS[chosen])
     const c = readColors()
     renderer.setColors(c.accent, c.node)
+    if (radius) renderer.radius = radius
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     const live = animate && !reduce
     const t0 = performance.now()
@@ -149,7 +154,7 @@ export function Sphere({
       mo.disconnect()
       document.removeEventListener('visibilitychange', onVis)
     }
-  }, [graph, chosen, animate])
+  }, [graph, chosen, animate, radius])
 
   return (
     <div ref={wrapRef} className={`sphere ${className ?? ''}`} role="img" aria-label={label}>

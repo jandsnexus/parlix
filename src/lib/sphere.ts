@@ -23,10 +23,14 @@ export interface Detail {
   letters?: boolean
 }
 
-/* Zeichenvorrat: Arabisch, französische Sonderzeichen, lateinische Buchstaben */
-const AR = 'ا ب ت ث ج ح خ د ذ ر ز س ش ص ض ط ظ ع غ ف ق ك ل م ن ه و ي'.split(' ')
+/* Zeichenvorrat: Arabisch (mit Vokalzeichen), Darija-Sonderzeichen, Französisch, Latein */
+const AR = 'ا ب ت ث ج ح خ د ذ ر ز س ش ص ض ط ظ ع غ ف ق ك ل م ن ه و ي ء ة ى'.split(' ')
+const AR_VOC = 'بَ تِ كُ مّ سْ لَا عِ حُ نَّ فَ قِ رُ شَ ضّ ظِ غُ يَ وْ هِ دُ'.split(' ')
+const DARIJA = 'ڭ گ ڤ پ ڭ گ ڤ'.split(' ')
 const FR = 'é è ê à â ç ô û ù ë ï œ É À Ç'.split(' ')
-const LA = 'a b c d e f g h i j k l m n o p q r s t u v w x y z P L X'.split(' ')
+const LA = 'a b c d e f g h i j k l m n o p q r s t u v w x y z'.split(' ')
+/* Wörter an den Knotenpunkten (Hubs) */
+const WORDS = 'سلام مرحبا كتاب لغة حرف كلمة نور علم واخا بزاف زوين دابا مزيان كيداير صافي parler mot langue merci salut'.split(' ')
 
 export interface Graph {
   n: number
@@ -230,6 +234,8 @@ export class SphereRenderer {
   private fading: { i: number; t0: number }[] = []
   private sparks: { i: number; t0: number; x0: number }[] = []
   private flashState: { kind: 'error' | 'success'; t0: number } | null = null
+  private dust: [number, number, number, number][] = []
+  private ringFade = -1
 
   private canvas: HTMLCanvasElement
 
@@ -245,10 +251,20 @@ export class SphereRenderer {
     this.sd = new Float32Array(graph.n)
     if (detail.letters) {
       const r = mulberry32(7)
-      this.glyphOf = Array.from({ length: graph.n }, () => {
+      this.glyphOf = Array.from({ length: graph.n }, (_, i) => {
+        if (graph.hub[i] && !graph.inner[i] && r() < 0.75) return WORDS[Math.floor(r() * WORDS.length)]
         const x = r()
-        const set = x < 0.45 ? AR : x < 0.72 ? FR : LA
+        const set = x < 0.5 ? AR : x < 0.7 ? AR_VOC : x < 0.82 ? DARIJA : x < 0.92 ? FR : LA
         return set[Math.floor(r() * set.length)]
+      })
+      // Sternenstaub um die Kugel
+      const n = Math.round(graph.n / 6)
+      this.dust = Array.from({ length: n }, () => {
+        const u = r() * 2 - 1
+        const ph = r() * Math.PI * 2
+        const rad = 1.08 + r() * 0.42
+        const k = Math.sqrt(1 - u * u)
+        return [k * Math.cos(ph) * rad, u * rad, k * Math.sin(ph) * rad, 0.3 + r() * 0.7] as [number, number, number, number]
       })
     }
     this.makeSprites()
@@ -310,18 +326,21 @@ export class SphereRenderer {
 
   private glyphSprite(ch: string, fill: RGB, glowC: RGB, strong: boolean): HTMLCanvasElement {
     const S = 64
+    const word = [...ch].length > 2
     const c = document.createElement('canvas')
-    c.width = c.height = S
+    c.width = word ? S * 2 : S
+    c.height = S
     const x = c.getContext('2d')!
     const ar = /[\u0600-\u06FF]/.test(ch)
-    x.font = ar ? '600 40px "Noto Naskh Arabic", "Geeza Pro", serif' : '600 36px Inter, system-ui, sans-serif'
+    x.font = ar ? `600 ${word ? 34 : 40}px "Noto Naskh Arabic", "Geeza Pro", serif` : `600 ${word ? 28 : 36}px Inter, system-ui, sans-serif`
     x.textAlign = 'center'
     x.textBaseline = 'middle'
+    x.direction = ar ? 'rtl' : 'ltr'
     x.shadowColor = rgba(glowC, strong ? 1 : 0.85)
     x.shadowBlur = strong ? 16 : 7
     x.fillStyle = rgba(fill, 1)
-    x.fillText(ch, S / 2, S / 2 + (ar ? 5 : 2))
-    if (strong) x.fillText(ch, S / 2, S / 2 + (ar ? 5 : 2))
+    x.fillText(ch, c.width / 2, S / 2 + (ar ? 5 : 2))
+    if (strong) x.fillText(ch, c.width / 2, S / 2 + (ar ? 5 : 2))
     return c
   }
 
@@ -504,10 +523,11 @@ export class SphereRenderer {
       const s = (hub ? 4.2 : g.inner[i] ? 2 : 2.6) * unit * (0.55 + 0.75 * d) * (1 + (1 - v) * 1.5)
       ctx.globalAlpha = Math.min(1, al)
       const glyph = this.glyphOf ? this.glyphSprites.get(this.glyphOf[i]) : undefined
-      const gs = (hub ? 13.5 : g.inner[i] ? 7 : 10) * unit * (0.5 + 0.8 * d) * (1 + (1 - v) * 1.2)
-      if (glyph && gs >= 4.5) {
-        ctx.globalAlpha = Math.min(1, al * (g.inner[i] ? 0.55 : 1))
-        ctx.drawImage(glyph.norm, this.sx[i] - gs, this.sy[i] - gs, gs * 2, gs * 2)
+      const gs = (hub ? 12 : g.inner[i] ? 6 : 8.6) * unit * (0.5 + 0.8 * d) * (1 + (1 - v) * 1.2)
+      if (glyph && gs >= 3.6) {
+        ctx.globalAlpha = Math.min(1, al * (g.inner[i] ? 0.5 : 1))
+        const ww = gs * (glyph.norm.width / glyph.norm.height)
+        ctx.drawImage(glyph.norm, this.sx[i] - ww, this.sy[i] - gs, ww * 2, gs * 2)
       } else ctx.drawImage(this.dot, this.sx[i] - s, this.sy[i] - s, s * 2, s * 2)
       if (v < 1) {
         // Funke beim Verbinden
@@ -563,6 +583,24 @@ export class SphereRenderer {
       }
     }
 
+    // ---------- Sternenstaub ----------
+    if (this.dust.length) {
+      const drift = t * 0.05
+      const cd = Math.cos(rotY * 0.6 + drift)
+      const sd = Math.sin(rotY * 0.6 + drift)
+      for (const [x, y, z, b] of this.dust) {
+        const x1 = x * cd + z * sd
+        const z1 = -x * sd + z * cd
+        const y2 = y * cxR - z1 * sxR
+        const z2 = y * sxR + z1 * cxR
+        const f = D / (D - z2)
+        const dd = Math.min(1, Math.max(0, (z2 + 1.5) / 3))
+        const ds = unit * (0.9 + 1.4 * dd) * b
+        ctx.globalAlpha = (0.12 + 0.5 * dd) * b * introE
+        ctx.drawImage(this.dot, cx + x1 * scale * f - ds, cy + y2 * scale * f - ds, ds * 2, ds * 2)
+      }
+    }
+
     // ---------- Aufgeladene Knoten (Code-Eingabe) ----------
     if (this.lit.length || this.fading.length || this.sparks.length) {
       const nd2 = this.node
@@ -586,7 +624,10 @@ export class SphereRenderer {
         ctx.stroke()
         const glyph = this.glyphOf ? this.glyphSprites.get(this.glyphOf[i]) : undefined
         ctx.globalAlpha = Math.min(1, lvl)
-        if (glyph) ctx.drawImage(glyph.lit, this.sx[i] - gsz * 1.5, this.sy[i] - gsz * 1.5, gsz * 3, gsz * 3)
+        if (glyph) {
+          const ww = gsz * 1.5 * (glyph.lit.width / glyph.lit.height)
+          ctx.drawImage(glyph.lit, this.sx[i] - ww, this.sy[i] - gsz * 1.5, ww * 2, gsz * 3)
+        }
         else {
           const ds = gsz * 0.8
           ctx.drawImage(this.dot, this.sx[i] - ds, this.sy[i] - ds, ds * 2, ds * 2)
@@ -662,8 +703,11 @@ export class SphereRenderer {
     }
 
     // ---------- HUD-Ringe ----------
-    const ringVis = Math.min(1, Math.max(0, (intro - 0.45) / 0.4))
-    if (this.rings && ringVis > 0) {
+    const target = this.rings ? 1 : 0
+    if (this.ringFade < 0 || dt <= 0) this.ringFade = target
+    else this.ringFade += (target - this.ringFade) * Math.min(1, dt * 5)
+    const ringVis = Math.min(1, Math.max(0, (intro - 0.45) / 0.4)) * this.ringFade
+    if (ringVis > 0.01) {
       const SEG = 120
       for (let ri = 0; ri < RINGS.length; ri++) {
         const rg = RINGS[ri]
