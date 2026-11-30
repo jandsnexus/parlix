@@ -356,6 +356,30 @@ export function overallTimeline(st: NotenState, periodId = st.activePeriod): { d
   return out
 }
 
+/** Verlauf des Fachschnitts nach jeder Note */
+export function subjectTimeline(st: NotenState, sub: Subject): { date: string; value: number }[] {
+  const gs = gradesOf(st, sub.id)
+  const out: { date: string; value: number }[] = []
+  for (let i = 0; i < gs.length; i++) {
+    const v = weightedAvg(gs.slice(0, i + 1), st.settings.weights)
+    if (v != null) out.push({ date: gs[i].date, value: v })
+  }
+  return out
+}
+
+/** Veränderung des Gesamtschnitts in den letzten Tagen (positiv = besser) */
+export function overallTrend(st: NotenState, days = 14): { delta: number; since: string } | null {
+  const tl = overallTimeline(st)
+  if (tl.length < 2) return null
+  const last = tl[tl.length - 1]
+  const cut = todayStr(new Date(Date.now() - days * 86400000))
+  const before = [...tl].reverse().find((p) => p.date < cut) ?? tl[0]
+  if (before === last) return null
+  const period = st.periods.find((p) => p.id === st.activePeriod)
+  const better = period?.system === 'punkte' ? last.value - before.value : before.value - last.value
+  return { delta: better, since: before.date }
+}
+
 /* ---------------- Praktikum ---------------- */
 
 export function parseDate(d: string): Date {

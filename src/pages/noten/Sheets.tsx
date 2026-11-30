@@ -53,9 +53,9 @@ export function Field({ label: l, children, hint }: { label: string; children: R
   )
 }
 
-export function Seg<T extends string | number>({ value, items, onChange, label: aria }: { value: T; items: { value: T; label: ReactNode }[]; onChange: (v: T) => void; label?: string }) {
+export function Seg<T extends string | number>({ value, items, onChange, label: aria, grid }: { value: T; items: { value: T; label: ReactNode }[]; onChange: (v: T) => void; label?: string; grid?: boolean }) {
   return (
-    <div className="nf-seg" role="radiogroup" aria-label={aria}>
+    <div className={`nf-seg ${grid ? 'grid' : ''}`} role="radiogroup" aria-label={aria}>
       {items.map((it) => (
         <button key={String(it.value)} type="button" role="radio" aria-checked={value === it.value} className={value === it.value ? 'on' : ''} onClick={() => onChange(it.value)}>
           {it.label}
@@ -187,6 +187,7 @@ export function GradeSheet({ initial, examId, onClose }: { initial: Grade; examI
 
       <Field label="Art">
         <Seg<Kind>
+          grid
           label="Art der Note"
           value={g.kind}
           onChange={(kind) => setG({ ...g, kind })}

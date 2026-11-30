@@ -115,20 +115,23 @@ function Schnitt() {
         </button>
       </section>
       <section className="sch-card">
-        <div className="sch-avg">
-          <span className="sch-avg-num" style={{ color: tone(avg, sys) }}>
-            {avgText(avg, sys)}
-          </span>
-          <span className="sch-avg-label">
-            Durchschnitt
-            {avg != null && (
-              <>
-                <br />
-                <em>{word(avg, sys)}</em>
-              </>
-            )}
-          </span>
-        </div>
+        {avg == null ? (
+          <div className="calc-empty">
+            <Icon name="calc" size={26} />
+            <p>Tippe links Noten an und füge sie hinzu – der Schnitt erscheint hier sofort.</p>
+          </div>
+        ) : (
+          <div className="sch-avg">
+            <span className="sch-avg-num" style={{ color: tone(avg, sys) }}>
+              {avgText(avg, sys)}
+            </span>
+            <span className="sch-avg-label">
+              Durchschnitt
+              <br />
+              <em>{word(avg, sys)}</em>
+            </span>
+          </div>
+        )}
         {sys === 'punkte' && avg != null && <p className="sch-meta">entspricht etwa Note {comma(pointsToNote(avg), 1)}</p>}
         <div className="nf-chips">
           {rows.map((r, i) => (
@@ -138,7 +141,6 @@ function Schnitt() {
               <Icon name="x" size={12} />
             </button>
           ))}
-          {!rows.length && <p className="sch-empty">Noten antippen und hinzufügen.</p>}
         </div>
         {rows.length > 0 && (
           <button type="button" className="btn btn-ghost" onClick={() => setRows([])}>
@@ -426,7 +428,7 @@ export function Statistik() {
   )
 }
 
-function LineChart({ points, system }: { points: { date: string; value: number }[]; system: System }) {
+export function LineChart({ points, system }: { points: { date: string; value: number }[]; system: System }) {
   const W = 640
   const H = 200
   const P = { l: 36, r: 12, t: 14, b: 28 }
@@ -573,7 +575,7 @@ export function Mehr() {
             return (
               <div key={p.id} className={`nf-period ${p.id === st.activePeriod ? 'on' : ''}`}>
                 <input className="nf-input" value={p.name} aria-label="Name des Halbjahrs" onChange={(e) => noten.savePeriod({ ...p, name: e.target.value })} />
-                <select className="nf-input" value={p.system} disabled={hasGrades} onChange={(e) => noten.savePeriod({ ...p, system: e.target.value as System })}>
+                <select className="nf-input" value={p.system} disabled={hasGrades} title={hasGrades ? 'Fest, weil schon Noten eingetragen sind' : undefined} onChange={(e) => noten.savePeriod({ ...p, system: e.target.value as System })}>
                   {(['noten', 'punkte', 'komma'] as const).map((s) => (
                     <option key={s} value={s}>
                       {SYSTEM_LABEL[s]}

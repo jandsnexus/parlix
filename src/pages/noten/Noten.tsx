@@ -17,6 +17,9 @@ import {
   label,
   newGrade,
   noten,
+  overallTrend,
+  subjectTimeline,
+  comma,
   praktikumDays,
   praktikumFor,
   schoolLine,
@@ -29,7 +32,7 @@ import { todayStr } from '../../lib/util'
 import { EntrySheet, ExamSheet, GradeSheet, PhaseGradeSheet, PhaseSheet, Seg, SubjectSheet, newExam } from './Sheets'
 import { Kalender } from './Kalender'
 import { PraktikumPage } from './Praktikum'
-import { Rechner, Statistik, Mehr } from './NotenExtra'
+import { Rechner, Statistik, Mehr, LineChart } from './NotenExtra'
 
 export const NOTEN_DOCK = [
   { view: undefined, label: 'Übersicht', icon: 'grade' },
@@ -119,6 +122,7 @@ export function gradeFromExam(e: Exam, sub: Subject): Open {
 }
 
 export function GradeRow({ g, sub, system, t, onOpen, showSubject }: { g: Grade; sub: Subject; system: System; t: number; onOpen: () => void; showSubject?: boolean }) {
+  const w = useNoten().settings.weights[g.kind] ?? 1
   return (
     <button type="button" className="nf-grow" onClick={onOpen} style={{ ['--sc' as string]: SUBJECT_COLORS[sub.color] }}>
       <span className="nf-gval" style={{ color: tone(g.value, system) }}>
@@ -129,6 +133,7 @@ export function GradeRow({ g, sub, system, t, onOpen, showSubject }: { g: Grade;
         <span>{showSubject ? [g.kind, g.title].filter(Boolean).join(' · ') : g.title ? g.kind : ''}</span>
         {g.note && <em>{g.note}</em>}
       </span>
+      {w !== 1 && <span className="nf-gw">×{String(w).replace('.', ',')}</span>}
       <span className="nf-gdate">{dateText(g.date)}</span>
     </button>
   )
@@ -151,6 +156,7 @@ function Overview() {
   const praktikumToday = pDays.has(todayStr())
   const graded = subs.filter((x) => x.calc.final != null).length
   const school = schoolLine(st.school)
+  const trend = overallTrend(st)
 
   const addGrade = (sub?: Subject) => {
     const s = sub ?? subs[0]?.sub
@@ -176,6 +182,12 @@ function Overview() {
             </div>
           ) : (
             <h1 className="sch-title">{subs.length ? 'Bereit für deine erste Note.' : 'Willkommen.'}</h1>
+          )}
+          {trend && Math.abs(trend.delta) >= 0.01 && (
+            <span className={`sch-trend ${trend.delta > 0 ? 'up' : 'down'}`}>
+              <Icon name={trend.delta > 0 ? 'next' : 'next'} size={13} />
+              {trend.delta > 0 ? 'besser' : 'schlechter'} um {comma(Math.abs(trend.delta), 2)} seit {dateText(trend.since)}
+            </span>
           )}
           {subs.length > 0 && (
             <p className="sch-meta">
@@ -408,6 +420,7 @@ function Fach({ id }: { id: string }) {
   const grades = gradesOf(st, sub.id)
   const calc = calcSubject(sub, grades, st.settings, sys)
   const exams = st.exams.filter((e) => e.subjectId === sub.id && !e.gradeId).sort((a, b) => a.date.localeCompare(b.date))
+  const verlauf = subjectTimeline(st, sub)
 
   return (
     <div className="page sch-page" style={{ ['--sc' as string]: SUBJECT_COLORS[sub.color] }}>
@@ -469,6 +482,18 @@ function Fach({ id }: { id: string }) {
           </button>
         </div>
       </section>
+
+      {verlauf.length > 1 && (
+        <section className="sch-section">
+          <div className="sch-section-head">
+            <h2>Verlauf</h2>
+            <span className="sch-hint">Schnitt nach jeder Note</span>
+          </div>
+          <div className="sch-card compact">
+            <LineChart points={verlauf} system={sys} />
+          </div>
+        </section>
+      )}
 
       {exams.length > 0 && (
         <section className="sch-section">
