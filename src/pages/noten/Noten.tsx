@@ -223,36 +223,44 @@ function Overview() {
         <section className="sch-section">
           <div className="sch-section-head">
             <h2>Fächer</h2>
-            <span className="sch-hint">Zeugnis</span>
+            <span className="sch-hint">{subs.length}</span>
           </div>
           <div className="sch-subjects">
             {subs.map(({ sub, calc }) => {
-              const last = gradesOf(st, sub.id).slice(-4)
+              const last = gradesOf(st, sub.id).slice(-5)
               return (
-                <div key={sub.id} className="sch-subject" style={{ ['--sc' as string]: SUBJECT_COLORS[sub.color] }}>
+                <div key={sub.id} className="sch-subj" style={{ ['--sc' as string]: SUBJECT_COLORS[sub.color] }}>
                   <a className="sch-subject-link" href={nhref('fach', sub.id)} aria-label={`${sub.name} öffnen`} />
-                  <span className="sch-dot" />
-                  <span className="sch-subject-text">
-                    <strong>{sub.name}</strong>
-                    <span className="sch-subject-sub">
-                      {last.length ? (
-                        last.map((g) => (
-                          <i key={g.id} style={{ color: tone(g.value, sys) }}>
-                            {label(g.value, sys, t)}
-                          </i>
-                        ))
-                      ) : (
-                        <>{sub.teacher || 'noch keine Note'}</>
-                      )}
+                  <div className="sch-subj-top">
+                    <span className="sch-dot" />
+                    <span className="sch-subj-name">
+                      <strong>{sub.name}</strong>
+                      {sub.teacher && <span>{sub.teacher}</span>}
                     </span>
-                  </span>
-                  <span className="sch-subject-avg" style={{ color: tone(calc.avg, sys) }}>
-                    {avgText(calc.avg, sys)}
-                  </span>
-                  <span className={`sch-subject-final ${calc.fixed ? 'fixed' : ''}`}>{finalText(calc.final, sys)}</span>
-                  <button type="button" className="sch-subject-add" aria-label={`Note in ${sub.name} eintragen`} onClick={() => addGrade(sub)}>
-                    <Icon name="plus" size={16} />
-                  </button>
+                    <button type="button" className="sch-subject-add" aria-label={`Note in ${sub.name} eintragen`} onClick={() => addGrade(sub)}>
+                      <Icon name="plus" size={16} />
+                    </button>
+                  </div>
+                  <div className="sch-subj-mid">
+                    <span className="sch-subj-avg" style={{ color: tone(calc.avg, sys) }}>
+                      {avgText(calc.avg, sys)}
+                    </span>
+                    <span className="sch-subj-final">
+                      <span>Zeugnis</span>
+                      <b>{finalText(calc.final, sys)}</b>
+                    </span>
+                  </div>
+                  <div className="sch-subj-grades">
+                    {last.length ? (
+                      last.map((g) => (
+                        <i key={g.id} style={{ color: tone(g.value, sys) }} title={g.kind}>
+                          {label(g.value, sys, t)}
+                        </i>
+                      ))
+                    ) : (
+                      <em>noch keine Note</em>
+                    )}
+                  </div>
                 </div>
               )
             })}

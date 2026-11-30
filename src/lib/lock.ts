@@ -7,7 +7,7 @@
 
 const SALT = 'parlix:zugang:v1:7f3a9c2e5b81'
 const ITERATIONS = 150000
-const HASH = '0b2c63cd56536178fbfb00adaed69911b4a855c19a1636b6b723434fec2c8859'
+const HASH = 'ba5b6a33e6dd52038fc47ffff14e71c69963aa37b099108d2ea81508ec63a77f'
 /** Entsperrt nur für diese Sitzung im Arbeitsspeicher – nach Neuladen ist wieder der Code nötig */
 let unlocked = false
 

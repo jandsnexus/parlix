@@ -64,11 +64,11 @@ function PraktikumOverview({ p }: { p: Praktikum }) {
 
   const allDays = [...new Set(p.phases.flatMap(blockDays))].sort()
   const past = allDays.filter((d) => d <= today)
-  const hours = p.entries.reduce((s, e) => s + (e.absent ? 0 : e.hours), 0)
   const absent = p.entries.filter((e) => e.absent).length
   const avg = praktikumAvg(st)
   const isToday = allDays.includes(today)
-  const todayEntry = p.entries.find((e) => e.date === today)
+  const todayPhase = phaseOfDate(p, today)
+  const berichte = p.phases.filter((ph) => ph.files.some((f) => f.kind === 'deckblatt' || f.kind === 'seite' || f.kind === 'bericht')).length
   const files = p.phases.reduce((s, ph) => s + ph.files.length, 0)
 
   return (
@@ -80,14 +80,14 @@ function PraktikumOverview({ p }: { p: Praktikum }) {
       </header>
 
       {isToday && (
-        <button type="button" className="sch-today" onClick={() => setOpen({ kind: 'entry', entry: todayEntry ?? { id: uid('pe'), date: today, hours: 8, absent: false, text: '' } })}>
+        <a className="sch-today" href={todayPhase ? nhref('praktikum', todayPhase.id) : nhref('praktikum')}>
           <Icon name="briefcase" size={20} />
           <span>
             <strong>Heute ist Praktikumstag</strong>
-            <span>{todayEntry ? 'Eintrag ansehen oder ergänzen' : 'Kurz aufschreiben, was du gemacht hast'}</span>
+            <span>{todayPhase ? `${phaseName(todayPhase)} · Tag ${blockDays(todayPhase).filter((d) => d <= today).length} von ${blockDays(todayPhase).length}` : 'Praktikum'}</span>
           </span>
           <Icon name="next" size={18} />
-        </button>
+        </a>
       )}
 
       <section className="sch-phases">
@@ -139,12 +139,15 @@ function PraktikumOverview({ p }: { p: Praktikum }) {
           <span className="sch-num-label">Tage</span>
         </div>
         <div>
-          <span className="sch-stat-num">{String(Math.round(hours * 10) / 10).replace('.', ',')}</span>
-          <span className="sch-num-label">Stunden</span>
-        </div>
-        <div>
           <span className="sch-stat-num">{absent}</span>
           <span className="sch-num-label">Fehltage</span>
+        </div>
+        <div>
+          <span className="sch-stat-num">
+            {berichte}
+            <small>/3</small>
+          </span>
+          <span className="sch-num-label">Berichte</span>
         </div>
         <div>
           <span className="sch-stat-num" style={{ color: tone(avg, sys) }}>
@@ -314,7 +317,7 @@ function PhasePage({ p, ph }: { p: Praktikum; ph: PraktikumPhase }) {
   const [note, setNote] = useState(ph.note)
   const fotoIn = useRef<HTMLInputElement>(null)
   const dateiIn = useRef<HTMLInputElement>(null)
-  const zeitRef = useRef<HTMLElement>(null)
+  const fehlRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
     if (!msg) return
@@ -325,7 +328,7 @@ function PhasePage({ p, ph }: { p: Praktikum; ph: PraktikumPhase }) {
   const days = blockDays(ph)
   const doneDays = days.filter((d) => d <= today).length
   const inPhase = p.entries.filter((e) => phaseOfDate(p, e.date)?.id === ph.id)
-  const hours = inPhase.reduce((s, e) => s + (e.absent ? 0 : e.hours), 0)
+  const fehltage = inPhase.filter((e) => e.absent).length
   const fotos = ph.files.filter((f) => f.kind === 'foto')
   const dateien = ph.files.filter((f) => f.kind === 'datei' || f.kind === 'bericht')
 
@@ -400,13 +403,15 @@ function PhasePage({ p, ph }: { p: Praktikum; ph: PraktikumPhase }) {
             </span>
             <span className="sch-num-label">Tage</span>
           </div>
-          <button type="button" className="sch-stat-btn" onClick={() => zeitRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
-            <span className="sch-stat-num">{String(Math.round(hours * 10) / 10).replace('.', ',')}</span>
-            <span className="sch-num-label">Stunden</span>
+          <button type="button" className="sch-stat-btn" onClick={() => fehlRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+            <span className="sch-stat-num" style={{ color: fehltage ? '#d4917a' : undefined }}>
+              {fehltage}
+            </span>
+            <span className="sch-num-label">Fehltage</span>
           </button>
           <div>
-            <span className="sch-stat-num">{inPhase.filter((e) => e.absent).length}</span>
-            <span className="sch-num-label">Fehltage</span>
+            <span className="sch-stat-num">{fotos.length}</span>
+            <span className="sch-num-label">Fotos</span>
           </div>
           <button type="button" className="sch-stat-btn" onClick={() => setOpen({ kind: 'phasegrade', phase: ph })}>
             <span className="sch-stat-num" style={{ color: tone(ph.grade, sys) }}>
@@ -419,8 +424,8 @@ function PhasePage({ p, ph }: { p: Praktikum; ph: PraktikumPhase }) {
 
       <Bericht ph={ph} busy={busy} onAdd={add} onRemove={remove} />
 
-      <section className="sch-section" ref={zeitRef}>
-        <Arbeitszeiten p={p} ph={ph} onEdit={(e) => setOpen({ kind: 'entry', entry: e })} onSetDates={() => setOpen({ kind: 'phase', phase: ph })} />
+      <section className="sch-section" ref={fehlRef}>
+        <Fehltage p={p} ph={ph} onEdit={(e) => setOpen({ kind: 'entry', entry: e })} onSetDates={() => setOpen({ kind: 'phase', phase: ph })} />
       </section>
 
       <section className="sch-section">
@@ -508,6 +513,7 @@ function Bericht({ ph, busy, onAdd, onRemove }: { ph: PraktikumPhase; busy: bool
   const coverIn = useRef<HTMLInputElement>(null)
   const pagesIn = useRef<HTMLInputElement>(null)
   const [reader, setReader] = useState<number | null>(null)
+  const [edit, setEdit] = useState(false)
   const cover = ph.files.find((f) => f.kind === 'deckblatt')
   const pages = ph.files.filter((f) => f.kind === 'seite')
   const all = [...(cover ? [cover] : []), ...pages]
@@ -531,20 +537,44 @@ function Bericht({ ph, busy, onAdd, onRemove }: { ph: PraktikumPhase; busy: bool
       <div className="sch-section-head">
         <h2>Praktikumsbericht</h2>
         {!empty && (
-          <button type="button" className="nf-link" onClick={() => setReader(0)}>
-            Durchblättern <Icon name="next" size={14} />
-          </button>
+          <div className="rp-head-actions">
+            {!edit && (
+              <button type="button" className="nf-link" onClick={() => setReader(0)}>
+                Durchblättern
+              </button>
+            )}
+            <button type="button" className={`rp-edit ${edit ? 'on' : ''}`} onClick={() => setEdit((x) => !x)}>
+              {edit ? (
+                <>
+                  <Icon name="check" size={14} /> Fertig
+                </>
+              ) : (
+                <>
+                  <Icon name="edit" size={14} /> Bearbeiten
+                </>
+              )}
+            </button>
+          </div>
         )}
       </div>
       <input ref={coverIn} type="file" hidden accept="image/*" onChange={(e) => (void onAdd(e.target.files, 'deckblatt'), (e.target.value = ''))} />
       <input ref={pagesIn} type="file" hidden accept="image/*" multiple onChange={(e) => (void onAdd(e.target.files, 'seite'), (e.target.value = ''))} />
 
-      <div className={`rp ${empty ? 'empty' : ''}`}>
+      <div className={`rp ${empty ? 'empty' : ''} ${edit ? 'editing' : ''}`}>
         <div className="rp-cover-col">
           {cover && coverUrl ? (
-            <button type="button" className="rp-cover" onClick={() => setReader(0)} aria-label="Deckblatt ansehen">
+            <button type="button" className="rp-cover" onClick={() => (edit ? coverIn.current?.click() : setReader(0))} aria-label={edit ? 'Deckblatt ersetzen' : 'Deckblatt ansehen'}>
               <img src={coverUrl} alt="Deckblatt" />
+              {edit && (
+                <span className="rp-cover-edit">
+                  <Icon name="upload" size={18} /> Ersetzen
+                </span>
+              )}
             </button>
+          ) : cover ? (
+            <span className="rp-cover" />
+          ) : !empty && !edit ? (
+            <span className="rp-slot cover ghost">Kein Deckblatt</span>
           ) : (
             <button type="button" className="rp-slot cover" disabled={busy} onClick={() => coverIn.current?.click()}>
               <Icon name="upload" size={22} />
@@ -552,18 +582,11 @@ function Bericht({ ph, busy, onAdd, onRemove }: { ph: PraktikumPhase; busy: bool
               <span>Foto aufnehmen oder auswählen</span>
             </button>
           )}
-          <span className="rp-caption">
-            Deckblatt
-            {cover && (
-              <button type="button" className="nf-link" disabled={busy} onClick={() => coverIn.current?.click()}>
-                ändern
-              </button>
-            )}
-          </span>
+          <span className="rp-caption">Deckblatt</span>
         </div>
 
         <div className="rp-pages-col">
-          {pages.length === 0 ? (
+          {pages.length === 0 && (empty || edit) ? (
             <button type="button" className="rp-slot pages" disabled={busy} onClick={() => pagesIn.current?.click()}>
               <span className="rp-stack" aria-hidden="true">
                 <i />
@@ -573,18 +596,37 @@ function Bericht({ ph, busy, onAdd, onRemove }: { ph: PraktikumPhase; busy: bool
               <strong>Bericht-Seiten</strong>
               <span>Alle Seiten auf einmal auswählen – sie werden in dieser Reihenfolge angezeigt</span>
             </button>
+          ) : pages.length === 0 ? (
+            <p className="sch-empty">Noch keine Seiten – über „Bearbeiten“ hinzufügen.</p>
           ) : (
             <>
               <div className="rp-pages">
                 {pages.map((f, i) => (
-                  <Page key={f.id} f={f} n={`Seite ${i + 1}`} onOpen={() => setReader(i + (cover ? 1 : 0))} />
+                  <div key={f.id} className="rp-page-wrap">
+                    <Page f={f} n={`Seite ${i + 1}`} onOpen={() => setReader(i + (cover ? 1 : 0))} />
+                    {edit && (
+                      <span className="rp-tools">
+                        <button type="button" aria-label="Nach vorne" disabled={i === 0} onClick={() => move(f, -1)}>
+                          <Icon name="back" size={14} />
+                        </button>
+                        <button type="button" aria-label="Seite löschen" className="del" onClick={() => void onRemove(f)}>
+                          <Icon name="trash" size={14} />
+                        </button>
+                        <button type="button" aria-label="Nach hinten" disabled={i === pages.length - 1} onClick={() => move(f, 1)}>
+                          <Icon name="next" size={14} />
+                        </button>
+                      </span>
+                    )}
+                  </div>
                 ))}
-                <button type="button" className="rp-page add" disabled={busy} onClick={() => pagesIn.current?.click()} aria-label="Seiten hinzufügen">
-                  <span className="rp-paper">
-                    <Icon name="plus" size={22} />
-                  </span>
-                  <span className="rp-num">Seiten hinzufügen</span>
-                </button>
+                {edit && (
+                  <button type="button" className="rp-page add" disabled={busy} onClick={() => pagesIn.current?.click()} aria-label="Seiten hinzufügen">
+                    <span className="rp-paper">
+                      <Icon name="plus" size={22} />
+                    </span>
+                    <span className="rp-num">Seiten hinzufügen</span>
+                  </button>
+                )}
               </div>
               <span className="rp-caption">
                 {pages.length} {pages.length === 1 ? 'Seite' : 'Seiten'}
@@ -598,6 +640,7 @@ function Bericht({ ph, busy, onAdd, onRemove }: { ph: PraktikumPhase; busy: bool
         <Reader
           items={all}
           hasCover={Boolean(cover)}
+          editable={edit}
           start={Math.min(reader, all.length - 1)}
           onClose={() => setReader(null)}
           onMove={move}
@@ -628,6 +671,7 @@ function ReaderThumb({ f, on, onClick }: { f: FileMeta; on: boolean; onClick: ()
 function Reader({
   items,
   hasCover,
+  editable,
   start,
   onClose,
   onMove,
@@ -635,6 +679,7 @@ function Reader({
 }: {
   items: FileMeta[]
   hasCover: boolean
+  editable: boolean
   start: number
   onClose: () => void
   onMove: (f: FileMeta, d: -1 | 1) => void
@@ -724,6 +769,7 @@ function Reader({
         ))}
       </div>
 
+      {editable && (
       <footer className="rd-actions">
         {!isCover && (
           <>
@@ -747,11 +793,12 @@ function Reader({
           <Icon name="trash" size={16} /> {sure ? 'Sicher?' : isCover ? 'Deckblatt löschen' : 'Seite löschen'}
         </button>
       </footer>
+      )}
     </div>
   )
 }
 
-/* ---------- Arbeitszeiten ---------- */
+/* ---------- Fehltage ---------- */
 
 function isoWeek(d: string): number {
   const dt = parseDate(d)
@@ -762,18 +809,14 @@ function isoWeek(d: string): number {
   return Math.ceil(((t.getTime() - y.getTime()) / 86400000 + 1) / 7)
 }
 
-const hText = (h: number) => String(Math.round(h * 10) / 10).replace('.', ',')
+const isoDay = (d: string) => ((parseDate(d).getDay() + 6) % 7) + 1
 
-function Arbeitszeiten({ p, ph, onEdit, onSetDates }: { p: Praktikum; ph: PraktikumPhase; onEdit: (e: PraktikumEntry) => void; onSetDates: () => void }) {
+function Fehltage({ p, ph, onEdit, onSetDates }: { p: Praktikum; ph: PraktikumPhase; onEdit: (e: PraktikumEntry) => void; onSetDates: () => void }) {
   const today = todayStr()
   const days = blockDays(ph)
-  const daily = p.dailyHours || 8
-  const byDate = new Map(p.entries.map((e) => [e.date, e]))
-  const inPhase = p.entries.filter((e) => phaseOfDate(p, e.date)?.id === ph.id)
-  const extra = inPhase.filter((e) => !days.includes(e.date)).sort((a, b) => a.date.localeCompare(b.date))
-  const open = days.filter((d) => d <= today && !byDate.has(d))
-  const total = inPhase.reduce((s, e) => s + (e.absent ? 0 : e.hours), 0)
-  const absent = inPhase.filter((e) => e.absent).length
+  const absentBy = new Map(p.entries.filter((e) => e.absent).map((e) => [e.date, e]))
+  const list = p.entries.filter((e) => e.absent && phaseOfDate(p, e.date)?.id === ph.id).sort((a, b) => a.date.localeCompare(b.date))
+  const unexcused = list.filter((e) => e.excused === false).length
 
   const weeks: { kw: number; days: string[] }[] = []
   for (const d of days) {
@@ -783,120 +826,69 @@ function Arbeitszeiten({ p, ph, onEdit, onSetDates }: { p: Praktikum; ph: Prakti
     else weeks.push({ kw, days: [d] })
   }
 
-  const setHours = (date: string, h: number) => {
-    const e = byDate.get(date)
-    const hours = Math.max(0.5, Math.min(24, Math.round(h * 2) / 2))
-    noten.saveEntry(e ? { ...e, hours, absent: false } : { id: uid('pe'), date, hours, absent: false, text: '' })
+  const tap = (d: string) => {
+    const e = absentBy.get(d)
+    if (e) return onEdit(e)
+    // ein Tipp markiert den Tag als Fehltag; Grund danach optional
+    noten.saveEntry({ id: uid('pe'), date: d, hours: 0, absent: true, text: '', excused: true })
   }
 
   return (
     <>
       <div className="sch-section-head">
-        <h2>Arbeitszeiten</h2>
-        <button type="button" className="nf-link" onClick={() => onEdit({ id: uid('pe'), date: ph.start && ph.end && (today < ph.start || today > ph.end) ? ph.start : today, hours: daily, absent: false, text: '' })}>
-          <Icon name="plus" size={14} /> Tag
-        </button>
+        <h2>Fehltage</h2>
+        <span className={`ft-count ${list.length ? 'has' : ''}`}>
+          {list.length === 0 ? 'keine' : `${list.length}${unexcused ? ` · ${unexcused} unentschuldigt` : ''}`}
+        </span>
       </div>
-
-      <div className="az-bar">
-        <div className="az-total">
-          <b>{hText(total)}</b>
-          <span>
-            Stunden{absent ? ` · ${absent} ${absent === 1 ? 'Fehltag' : 'Fehltage'}` : ''}
-          </span>
-        </div>
-        <div className="az-daily">
-          <span>Pro Tag</span>
-          <div className="sch-stepper">
-            <button type="button" aria-label="Weniger Stunden pro Tag" onClick={() => noten.setPraktikum({ dailyHours: Math.max(1, daily - 0.5) })}>
-              −
-            </button>
-            <b>{hText(daily)} h</b>
-            <button type="button" aria-label="Mehr Stunden pro Tag" onClick={() => noten.setPraktikum({ dailyHours: Math.min(14, daily + 0.5) })}>
-              +
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {open.length > 0 && (
-        <button type="button" className="sch-missing" onClick={() => noten.saveEntries(open.map((date) => ({ id: uid('pe'), date, hours: daily, absent: false, text: '' })))}>
-          <span>
-            {open.length} {open.length === 1 ? 'vergangener Tag' : 'vergangene Tage'} ohne Stunden
-          </span>
-          <span>
-            Alle mit {hText(daily)} h ausfüllen <Icon name="next" size={14} />
-          </span>
-        </button>
-      )}
 
       {days.length === 0 ? (
         <button type="button" className="sch-missing" onClick={onSetDates}>
-          <span>Trag den Zeitraum der Phase ein – dann erscheint hier jeder Praktikumstag zum Abhaken.</span>
+          <span>Trag den Zeitraum der Phase ein – dann kannst du Fehltage direkt antippen.</span>
           <span>
             Zeitraum eintragen <Icon name="next" size={14} />
           </span>
         </button>
       ) : (
-        <div className="az-weeks">
-          {weeks.map((w) => {
-            const wh = w.days.reduce((s, d) => s + (byDate.get(d)?.absent ? 0 : (byDate.get(d)?.hours ?? 0)), 0)
-            return (
-              <div key={w.kw + w.days[0]} className="az-week">
-                <div className="az-week-head">
-                  <span>KW {w.kw}</span>
-                  <span>{hText(wh)} h</span>
-                </div>
+        <div className="ft">
+          <p className="ft-hint">Tippe auf einen Tag, an dem du gefehlt hast.</p>
+          {weeks.map((w) => (
+            <div key={w.kw + w.days[0]} className="ft-week">
+              <span className="ft-kw">KW {w.kw}</span>
+              <div className="ft-days" style={{ gridTemplateColumns: `repeat(${Math.max(1, ph.days.length)}, minmax(0, 1fr))` }}>
                 {w.days.map((d) => {
-                  const e = byDate.get(d)
+                  const e = absentBy.get(d)
                   const future = d > today
                   return (
-                    <div key={d} className={`az-day ${future ? 'future' : ''} ${d === today ? 'today' : ''} ${e?.absent ? 'absent' : ''}`}>
-                      <button type="button" className="az-day-main" onClick={() => onEdit(e ?? { id: uid('pe'), date: d, hours: daily, absent: false, text: '' })}>
-                        <span className="az-date">
-                          <b>{dateText(d, { weekday: 'short' }).replace('.', '')}</b>
-                          <span>{dateText(d, { day: '2-digit', month: '2-digit' })}</span>
-                        </span>
-                        <span className="az-text">{e ? (e.absent ? `Gefehlt${e.text ? ` · ${e.text}` : ''}` : e.text || 'Tätigkeit eintragen') : future ? '' : 'Tätigkeit eintragen'}</span>
-                      </button>
-                      {e?.absent ? (
-                        <span className="az-absent">Fehltag</span>
-                      ) : e ? (
-                        <div className="sch-stepper az-step">
-                          <button type="button" aria-label="Eine halbe Stunde weniger" onClick={() => setHours(d, e.hours - 0.5)}>
-                            −
-                          </button>
-                          <b>{hText(e.hours)}</b>
-                          <button type="button" aria-label="Eine halbe Stunde mehr" onClick={() => setHours(d, e.hours + 0.5)}>
-                            +
-                          </button>
-                        </div>
-                      ) : (
-                        <button type="button" className="az-add" onClick={() => setHours(d, daily)}>
-                          + {hText(daily)} h
-                        </button>
-                      )}
-                    </div>
+                    <button
+                      key={d}
+                      type="button"
+                      disabled={future && !e}
+                      className={`ft-day ${e ? 'absent' : ''} ${e && e.excused === false ? 'unex' : ''} ${d === today ? 'today' : ''}`}
+                      aria-pressed={Boolean(e)}
+                      aria-label={`${parseDate(d).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}${e ? ', Fehltag' : ''}`}
+                      onClick={() => tap(d)}
+                      style={{ gridColumn: [...ph.days].sort().indexOf(isoDay(d)) + 1 }}
+                    >
+                      <span>{dateText(d, { weekday: 'short' }).replace('.', '')}</span>
+                      <b>{parseDate(d).getDate()}</b>
+                      {e && <Icon name="x" size={12} />}
+                    </button>
                   )
                 })}
               </div>
-            )
-          })}
+            </div>
+          ))}
         </div>
       )}
 
-      {extra.length > 0 && (
-        <div className="sch-list">
-          {extra.map((e) => (
-            <button key={e.id} type="button" className="sch-entry" onClick={() => onEdit(e)}>
-              <span className="sch-entry-date">
-                <b>{dateText(e.date, { day: '2-digit' })}</b>
-                <span>{dateText(e.date, { weekday: 'short' })}</span>
-              </span>
-              <span className="sch-entry-text">
-                <strong>{e.absent ? 'Gefehlt' : `${hText(e.hours)} Stunden`}</strong>
-                <span>{e.text || 'zusätzlicher Tag'}</span>
-              </span>
+      {list.length > 0 && (
+        <div className="ft-list">
+          {list.map((e) => (
+            <button key={e.id} type="button" className="ft-row" onClick={() => onEdit(e)}>
+              <span className="ft-row-date">{parseDate(e.date).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })}</span>
+              <span className={`ft-row-reason ${e.text ? '' : 'empty'}`}>{e.text || 'Grund eintragen'}</span>
+              <span className={`ft-badge ${e.excused === false ? 'no' : ''}`}>{e.excused === false ? 'unentschuldigt' : 'entschuldigt'}</span>
             </button>
           ))}
         </div>

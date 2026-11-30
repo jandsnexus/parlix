@@ -89,8 +89,11 @@ export interface PraktikumEntry {
   id: string
   date: string
   hours: number
+  /** true = Fehltag */
   absent: boolean
+  /** Grund des Fehltags */
   text: string
+  excused?: boolean
 }
 
 export interface Praktikum {

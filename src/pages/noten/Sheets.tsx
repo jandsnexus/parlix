@@ -420,29 +420,37 @@ export function PhaseSheet({ initial, onClose }: { initial: PraktikumPhase; onCl
   )
 }
 
+const REASONS = ['Krank', 'Arzttermin', 'Schulveranstaltung', 'Familiär', 'Sonstiges']
+
+/** Fehltag eintragen oder bearbeiten */
 export function EntrySheet({ initial, onClose }: { initial: PraktikumEntry; onClose: () => void }) {
   const st = useNoten()
-  const [e, setE] = useState(initial)
-  const isEdit = praktikumFor(st).entries.some((x) => x.id === e.id)
+  const [e, setE] = useState<PraktikumEntry>({ ...initial, absent: true, excused: initial.excused ?? true })
+  const isEdit = praktikumFor(st).entries.some((x) => x.id === e.id && x.absent)
+  const reason = REASONS.find((r) => e.text === r) ?? (e.text ? 'Sonstiges' : '')
   return (
     <Sheet
-      title={isEdit ? 'Eintrag bearbeiten' : 'Praktikumstag'}
+      title={isEdit ? 'Fehltag' : 'Fehltag eintragen'}
       onClose={onClose}
       footer={
         <>
           {isEdit && (
-            <DeleteButton
-              onDelete={() => {
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => {
                 noten.removeEntry(e.id)
                 onClose()
               }}
-            />
+            >
+              Kein Fehltag
+            </button>
           )}
           <button
             type="button"
             className="btn btn-primary grow"
             onClick={() => {
-              noten.saveEntry({ ...e, text: e.text.trim() })
+              noten.saveEntry({ ...e, absent: true, hours: 0, text: e.text.trim() })
               onClose()
             }}
           >
@@ -451,36 +459,28 @@ export function EntrySheet({ initial, onClose }: { initial: PraktikumEntry; onCl
         </>
       }
     >
-      <Field label="Anwesenheit">
-        <Seg<'da' | 'weg'>
-          value={e.absent ? 'weg' : 'da'}
-          onChange={(v) => setE({ ...e, absent: v === 'weg', hours: v === 'weg' ? 0 : e.hours || 8 })}
+      <Field label="Datum">
+        <input className="nf-input" type="date" value={e.date} onChange={(ev) => setE({ ...e, date: ev.target.value || todayStr() })} />
+      </Field>
+      <Field label="Grund">
+        <div className="nf-chips">
+          {REASONS.map((r) => (
+            <button key={r} type="button" className={`nf-pick ${reason === r ? 'on' : ''}`} onClick={() => setE({ ...e, text: r === 'Sonstiges' ? (REASONS.includes(e.text) ? '' : e.text) : r })}>
+              {r}
+            </button>
+          ))}
+        </div>
+        {reason === 'Sonstiges' && <input className="nf-input" value={e.text === 'Sonstiges' ? '' : e.text} placeholder="Grund eingeben" onChange={(ev) => setE({ ...e, text: ev.target.value || 'Sonstiges' })} />}
+      </Field>
+      <Field label="Entschuldigung">
+        <Seg<'ja' | 'nein'>
+          value={e.excused === false ? 'nein' : 'ja'}
+          onChange={(v) => setE({ ...e, excused: v === 'ja' })}
           items={[
-            { value: 'da', label: 'Anwesend' },
-            { value: 'weg', label: 'Gefehlt' },
+            { value: 'ja', label: 'Entschuldigt' },
+            { value: 'nein', label: 'Unentschuldigt' },
           ]}
         />
-      </Field>
-      <div className="nf-row2">
-        <Field label="Datum">
-          <input className="nf-input" type="date" value={e.date} onChange={(ev) => setE({ ...e, date: ev.target.value || todayStr() })} />
-        </Field>
-        <Field label="Stunden">
-          <input
-            className="nf-input"
-            type="number"
-            inputMode="decimal"
-            min={0}
-            max={24}
-            step={0.5}
-            disabled={e.absent}
-            value={e.hours}
-            onChange={(ev) => setE({ ...e, hours: Math.max(0, Math.min(24, parseFloat(ev.target.value.replace(',', '.')) || 0)) })}
-          />
-        </Field>
-      </div>
-      <Field label={e.absent ? 'Grund' : 'Tätigkeiten'}>
-        <textarea className="nf-input" rows={4} value={e.text} placeholder={e.absent ? 'z. B. krank' : 'Was hast du heute gemacht?'} onChange={(ev) => setE({ ...e, text: ev.target.value })} />
       </Field>
     </Sheet>
   )

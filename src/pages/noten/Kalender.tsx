@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
 import { Icon } from '../../components/Icon'
 import { SUBJECT_COLORS, blockDays, daysUntil, parseDate, phaseName, praktikumFor, useNoten } from '../../lib/noten'
-import { todayStr, uid } from '../../lib/util'
+import { todayStr } from '../../lib/util'
 import type { Open } from './Noten'
 import { ExamRow, GradeRow, Sheets, gradeFromExam } from './Noten'
 import { newExam } from './Sheets'
+import { nhref } from '../../lib/router'
 
 const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
 
@@ -27,8 +28,8 @@ export function Kalender() {
 
   const prak = praktikumFor(st)
   const pDays = useMemo(() => {
-    const m = new Map<string, string>()
-    for (const b of prak.phases) for (const d of blockDays(b)) m.set(d, `Praktikum · ${phaseName(b)}`)
+    const m = new Map<string, { id: string; label: string }>()
+    for (const b of prak.phases) for (const d of blockDays(b)) m.set(d, { id: b.id, label: `Praktikum · ${phaseName(b)}` })
     return m
   }, [prak.phases])
 
@@ -140,17 +141,14 @@ export function Kalender() {
         </div>
         <div className="sch-agenda">
           {selP && (
-            <button
-              type="button"
-              className="sch-agenda-prak"
-              onClick={() => setOpen({ kind: 'entry', entry: selEntry ?? { id: uid('pe'), date: sel, hours: 8, absent: false, text: '' } })}
-            >
+            <a className="sch-agenda-prak" href={nhref('praktikum', selP.id)}>
               <Icon name="briefcase" size={18} />
               <span>
-                <strong>{selP}</strong>
-                <span>{selEntry ? (selEntry.absent ? 'Gefehlt' : `${String(selEntry.hours).replace('.', ',')} Std. · ${selEntry.text || 'Eintrag vorhanden'}`) : 'Praktikumstag – Eintrag schreiben'}</span>
+                <strong>{selP.label}</strong>
+                <span>{selEntry?.absent ? `Fehltag${selEntry.text ? ` · ${selEntry.text}` : ''}` : 'Praktikumstag'}</span>
               </span>
-            </button>
+              <Icon name="next" size={16} />
+            </a>
           )}
           {selExams.map((e) => (
             <ExamRow key={e.id} e={e} sub={subOf(e.subjectId)} onOpen={() => setOpen({ kind: 'exam', exam: e })} onGrade={!e.gradeId && daysUntil(e.date) <= 0 && e.kind !== 'Sonstiges' ? () => setOpen(gradeFromExam(e, subOf(e.subjectId))) : undefined} />
