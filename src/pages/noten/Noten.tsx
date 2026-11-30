@@ -141,6 +141,12 @@ export function GradeRow({ g, sub, system, t, onOpen, showSubject }: { g: Grade;
         <span>{showSubject ? [g.kind, g.title].filter(Boolean).join(' · ') : g.title ? g.kind : ''}</span>
         {g.note && <em>{g.note}</em>}
       </span>
+      {g.files?.length ? (
+        <span className="nf-gpic" aria-label={`${g.files.length} Foto`}>
+          <Icon name="image" size={14} />
+          {g.files.length > 1 && g.files.length}
+        </span>
+      ) : null}
       {w !== 1 && <span className="nf-gw">×{String(w).replace('.', ',')}</span>}
       <span className="nf-gdate">{dateText(g.date)}</span>
     </button>

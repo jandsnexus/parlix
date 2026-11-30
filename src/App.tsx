@@ -8,6 +8,7 @@ import { Morph } from './components/Morph'
 import Noten, { NOTEN_DOCK } from './pages/noten/Noten'
 import { StoreProvider, useStore } from './lib/store'
 import { Gate } from './components/Gate'
+import { SchoolIntro } from './components/SchoolIntro'
 import { isUnlocked, setUnlocked } from './lib/lock'
 import Home from './pages/Home'
 import Dashboard from './pages/Dashboard'
@@ -120,6 +121,30 @@ export default function App() {
   const [unlocked, setUnlockedState] = useState(isUnlocked())
   const [booted, setBooted] = useState(false)
   const needGate = route.area === 'lang' && !unlocked
+  // Auftakt im Schulbereich: beim Öffnen und nach der Rückkehr in die App
+  const [intro, setIntro] = useState<number | null>(() =>
+    route.area === 'noten' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 1 : null,
+  )
+  useEffect(() => {
+    let hiddenAt = 0
+    const replay = () => {
+      if (!window.location.hash.startsWith('#/noten')) return
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+      if (document.querySelector('.sheet-layer, .sch-viewer')) return
+      setIntro((k) => (k ?? 0) + 1)
+    }
+    const onVis = () => {
+      if (document.hidden) hiddenAt = Date.now()
+      else if (hiddenAt && Date.now() - hiddenAt > 2500) replay()
+    }
+    const onShow = (e: PageTransitionEvent) => e.persisted && replay()
+    document.addEventListener('visibilitychange', onVis)
+    window.addEventListener('pageshow', onShow)
+    return () => {
+      document.removeEventListener('visibilitychange', onVis)
+      window.removeEventListener('pageshow', onShow)
+    }
+  }, [])
 
   useEffect(() => {
     // erster Aufruf direkt auf eine Sprachseite: voller Ladebildschirm, danach kurzer
@@ -157,6 +182,7 @@ export default function App() {
     <StoreProvider>
       <Shell />
       <Morph />
+      {intro != null && route.area === 'noten' && <SchoolIntro key={intro} runKey={intro} onDone={() => setIntro(null)} />}
       {needGate && (
         <Gate
           locked

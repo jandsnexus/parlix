@@ -42,6 +42,8 @@ export interface Grade {
   date: string
   title: string
   note: string
+  /** optionale Fotos (z. B. die korrigierte Schulaufgabe) */
+  files?: FileMeta[]
 }
 
 export interface Exam {
@@ -652,7 +654,7 @@ function migrate(raw: unknown): NotenState | null {
     })),
     grades: list('grades')
       .filter((g) => g.value != null && Number.isFinite(Number(g.value)))
-      .map((g) => ({ id: String(g.id), subjectId: String(g.subjectId), kind: mapKind(String(g.kind ?? '')), value: Number(g.value), date: String(g.date), title: String(g.title ?? ''), note: String(g.note ?? '') })),
+      .map((g) => ({ id: String(g.id), subjectId: String(g.subjectId), kind: mapKind(String(g.kind ?? '')), value: Number(g.value), date: String(g.date), title: String(g.title ?? ''), note: String(g.note ?? ''), ...(Array.isArray(g.files) && g.files.length ? { files: g.files as FileMeta[] } : {}) })),
     exams: list('exams').map((e) => {
       const k = String(e.kind ?? '')
       return { id: String(e.id), subjectId: String(e.subjectId), date: String(e.date), kind: (EXAM_KINDS as readonly string[]).includes(k) ? k : mapKind(k), title: String(e.title ?? ''), gradeId: e.gradeId ? String(e.gradeId) : null }

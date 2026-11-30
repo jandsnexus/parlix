@@ -98,6 +98,8 @@ export function Sphere({
     let raf = 0
     let visible = true
     let energyNow = props.current.energy
+    let spinNow = props.current.spin
+    let dtS = 1 / 60
     let chargeNow = 0
     let flashSeen = props.current.flashKey
     document.fonts?.ready.then(() => renderer.makeGlyphSprites())
@@ -105,12 +107,16 @@ export function Sphere({
     const frame = (now: number) => {
       const p = props.current
       const intro = p.introStart == null ? 1 : Math.min(1, Math.max(0, (now - p.introStart) / p.introDuration))
-      const dt = Math.min(0.05, (now - last) / 1000)
+      const raw = Math.min(0.05, Math.max(0, (now - last) / 1000))
       last = now
+      // gleichmäßige Schrittweite, damit einzelne langsame Frames nicht ruckeln
+      dtS += (raw - dtS) * 0.15
+      const dt = Math.min(raw, dtS * 1.6)
       energyNow += (p.energy - energyNow) * Math.min(1, dt * 3)
+      spinNow += (p.spin - spinNow) * Math.min(1, dt * 2.5)
       renderer.energy = energyNow
       renderer.rings = p.rings
-      renderer.draw((now - t0) / 1000, intro, dt, p.spin)
+      renderer.draw((now - t0) / 1000, intro, dt, spinNow)
       if (p.charge !== chargeNow) {
         chargeNow = p.charge
         renderer.setCharge(chargeNow)

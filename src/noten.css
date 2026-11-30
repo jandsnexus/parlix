@@ -4375,3 +4375,257 @@ button.tt-cell.empty:focus-visible {
   background: rgba(216, 196, 160, 0.12);
   color: var(--accent);
 }
+
+/* Fotos an Noten */
+.gp {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.gp-thumb {
+  position: relative;
+  width: 72px;
+  height: 72px;
+}
+.gp-img {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+}
+.gp-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.gp-x {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: #1d2638;
+  color: var(--text);
+  cursor: pointer;
+}
+.gp-add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 72px;
+  height: 72px;
+  padding: 0 12px;
+  border-radius: 14px;
+  border: 1px dashed rgba(216, 196, 160, 0.4);
+  background: rgba(216, 196, 160, 0.05);
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+.gp-add:disabled {
+  opacity: 0.6;
+}
+.nf-gpic {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+/* ===== Stabil auf dem Handy: nichts verrutscht seitlich ===== */
+html,
+body {
+  overscroll-behavior: none;
+}
+body {
+  touch-action: pan-y;
+}
+button,
+a,
+.nf-seg,
+.nf-chips {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.sheet-layer {
+  touch-action: none;
+  overscroll-behavior: contain;
+}
+.sheet-body {
+  overflow-x: hidden;
+  touch-action: pan-y;
+}
+.sheet .nf-scroll {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.period-switch {
+  overflow: hidden;
+}
+/* bewusst seitlich scrollbare Leisten behalten ihre Wischgeste */
+.lang-switch:not(.period-switch),
+.tabs,
+.heatmap,
+.rd-thumbs {
+  touch-action: pan-x pan-y;
+  overscroll-behavior-x: contain;
+}
+
+/* ============ Auftakt im Schulbereich ============ */
+.topbar {
+  transition: opacity 0.6s ease;
+}
+.intro-hold .main {
+  opacity: 0;
+  transform: translateY(12px);
+  transition: none;
+}
+.intro-hold .module-dock,
+.intro-hold .topbar {
+  opacity: 0;
+  transition: none;
+}
+.intro-active .nf-hero-orb .sphere,
+.intro-active .brand .brand-orb {
+  opacity: 0;
+  transition: none;
+}
+.s-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+  overflow: hidden;
+}
+.s-intro-bg {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(60vmax 60vmax at 50% 46%, rgba(216, 196, 160, 0.07), transparent 60%),
+    radial-gradient(circle at 50% 46%, #121a2b 0%, #0a0f1a 55%, #05070d 100%);
+  transition: opacity 0.7s ease;
+}
+.si-fly .s-intro-bg,
+.si-done .s-intro-bg {
+  opacity: 0;
+}
+.si-done {
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.s-intro-fly {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: min(68vw, 50vh, 380px);
+  height: min(68vw, 50vh, 380px);
+  translate: -50% -50%;
+  will-change: transform;
+}
+.s-intro-grow {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+  animation: si-in 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes si-in {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+}
+.s-intro-float {
+  position: absolute;
+  inset: 0;
+  animation: si-float 3.2s ease-in-out infinite;
+}
+.si-open .s-intro-float,
+.si-fly .s-intro-float,
+.si-done .s-intro-float {
+  animation: none;
+  transform: none;
+  transition: transform 0.5s ease;
+}
+@keyframes si-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-9px);
+  }
+}
+.s-intro-ring {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: min(46vw, 34vh, 260px);
+  height: min(46vw, 34vh, 260px);
+  translate: -50% -50%;
+  border-radius: 50%;
+  border: 1px solid rgba(232, 220, 196, 0.7);
+  box-shadow: 0 0 26px rgba(216, 196, 160, 0.35), inset 0 0 26px rgba(216, 196, 160, 0.2);
+  opacity: 0;
+  animation: si-ring 1.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.s-intro-ring.r2 {
+  animation-delay: 0.14s;
+  border-color: rgba(216, 196, 160, 0.4);
+}
+@keyframes si-ring {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(3.4);
+  }
+}
+.s-intro-glow {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: min(80vw, 60vh, 460px);
+  height: min(80vw, 60vh, 460px);
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(240, 226, 198, 0.22), rgba(216, 196, 160, 0.06) 45%, transparent 70%);
+  animation: si-glow 1.2s ease-out both;
+}
+@keyframes si-glow {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .s-intro {
+    display: none;
+  }
+}

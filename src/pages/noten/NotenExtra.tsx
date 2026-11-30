@@ -628,6 +628,11 @@ export function Mehr() {
           const b = await getBlob(f.id).catch(() => undefined)
           if (b) files[f.id] = await blobToDataUrl(b)
         }
+    for (const g of st.grades)
+      for (const f of g.files ?? []) {
+        const b = await getBlob(f.id).catch(() => undefined)
+        if (b) files[f.id] = await blobToDataUrl(b)
+      }
     const blob = new Blob([noten.exportJson(files)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')

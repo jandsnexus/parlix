@@ -394,6 +394,8 @@ export class SphereRenderer {
   }
 
   /** t = Sekunden seit Start, intro = 0..1, dt = Sekunden seit letztem Frame */
+  rotAcc = 0.6
+
   draw(t: number, intro: number, dt: number, spin = 1) {
     const { ctx, g, w, h } = this
     const a = this.accent
@@ -416,7 +418,9 @@ export class SphereRenderer {
     const introE = ease(intro)
 
     // ---------- Projektion ----------
-    const rotY = 0.6 + t * 0.11 * spin
+    // Drehung aufsummieren statt t × spin: Tempowechsel springen so nicht
+    this.rotAcc += Math.min(dt, 1 / 20) * 0.11 * spin
+    const rotY = this.rotAcc
     const rotX = 0.3 + Math.sin(t * 0.17) * 0.07
     const cyR = Math.cos(rotY)
     const syR = Math.sin(rotY)

@@ -4,6 +4,7 @@ import { Icon } from '../../components/Icon'
 import type { Exam, Grade, Kind, PraktikumEntry, PraktikumPhase, Subject, System } from '../../lib/noten'
 import { EXAM_KINDS, KINDS, SUBJECT_COLORS, SUBJECT_PRESETS, avgText, calcSubject, finalText, gradesOf, noten, options, phaseName, praktikumFor, tone, useNoten } from '../../lib/noten'
 import { todayStr, uid } from '../../lib/util'
+import { PhotoField, usePhotoDraft } from './photos'
 
 /* ---------------- Grundgerüst: Bottom-Sheet / Dialog ---------------- */
 
@@ -141,6 +142,14 @@ export function GradeSheet({ initial, examId, onClose }: { initial: Grade; examI
   const sub = subs.find((s) => s.id === g.subjectId) ?? subs[0]
   const isEdit = st.grades.some((x) => x.id === initial.id)
   const w = st.settings.weights
+  const photos = usePhotoDraft(initial.files ?? [])
+  const done = useRef(false)
+  const finishRef = useRef(photos.finish)
+  finishRef.current = photos.finish
+  // ohne Speichern geschlossen: neu aufgenommene Fotos wieder entfernen
+  useEffect(() => () => {
+    if (!done.current) finishRef.current(false)
+  }, [])
 
   const preview = useMemo(() => {
     if (!sub) return null
@@ -155,7 +164,11 @@ export function GradeSheet({ initial, examId, onClose }: { initial: Grade; examI
 
   const save = () => {
     if (!Number.isFinite(g.value)) return
-    noten.saveGrade({ ...g, subjectId: sub.id, title: g.title.trim(), note: g.note.trim() }, examId)
+    done.current = true
+    photos.finish(true)
+    const { files: _old, ...rest } = g
+    void _old
+    noten.saveGrade({ ...rest, subjectId: sub.id, title: g.title.trim(), note: g.note.trim(), ...(photos.files.length ? { files: photos.files } : {}) }, examId)
     onClose()
   }
 
@@ -168,12 +181,14 @@ export function GradeSheet({ initial, examId, onClose }: { initial: Grade; examI
           {isEdit && (
             <DeleteButton
               onDelete={() => {
+                done.current = true
+                photos.dropAll()
                 noten.removeGrade(g.id)
                 onClose()
               }}
             />
           )}
-          <button type="button" className="btn btn-primary grow" disabled={!Number.isFinite(g.value)} onClick={save}>
+          <button type="button" className="btn btn-primary grow" disabled={!Number.isFinite(g.value) || photos.busy} onClick={save}>
             Speichern
           </button>
         </>
@@ -229,6 +244,9 @@ export function GradeSheet({ initial, examId, onClose }: { initial: Grade; examI
       </div>
       <Field label="Notiz">
         <textarea className="nf-input" rows={2} value={g.note} placeholder="optional" onChange={(e) => setG({ ...g, note: e.target.value })} />
+      </Field>
+      <Field label="Foto" hint="Optional – zum Beispiel die korrigierte Arbeit.">
+        <PhotoField files={photos.files} busy={photos.busy} onAdd={(l) => void photos.add(l)} onRemove={photos.remove} />
       </Field>
     </Sheet>
   )
