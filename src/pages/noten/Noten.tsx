@@ -23,6 +23,7 @@ import {
   praktikumDays,
   praktikumFor,
   schoolLine,
+  initials,
   tone,
   useNoten,
   word,
@@ -90,7 +91,7 @@ export function Countdown({ date }: { date: string }) {
   return <span className={`nf-count ${d <= 2 && d >= 0 ? 'soon' : ''} ${d < 0 ? 'past' : ''}`}>{text}</span>
 }
 
-export function ExamRow({ e, sub, onOpen, onGrade }: { e: Exam; sub: Subject; onOpen: () => void; onGrade?: () => void }) {
+export function ExamRow({ e, sub, onOpen, onGrade, result }: { e: Exam; sub: Subject; onOpen: () => void; onGrade?: () => void; result?: { text: string; color: string } }) {
   return (
     <div className="nf-exam" style={{ ['--sc' as string]: SUBJECT_COLORS[sub.color] }}>
       <button type="button" className="nf-exam-main" onClick={onOpen}>
@@ -105,7 +106,13 @@ export function ExamRow({ e, sub, onOpen, onGrade }: { e: Exam; sub: Subject; on
             {e.title ? ` · ${e.title}` : ''}
           </span>
         </span>
-        {!onGrade && <Countdown date={e.date} />}
+        {result ? (
+          <span className="nf-exam-res" style={{ color: result.color }}>
+            {result.text}
+          </span>
+        ) : (
+          !onGrade && <Countdown date={e.date} />
+        )}
       </button>
       {onGrade && (
         <button type="button" className="btn btn-primary nf-exam-grade" onClick={onGrade}>
@@ -167,7 +174,19 @@ function Overview() {
     <div className="page sch-page">
       <section className="sch-hero">
         <div className="sch-hero-text">
-          <p className="sch-eyebrow">{school || 'Schule'}</p>
+          {st.school.student ? (
+            <a className="sch-who" href={nhref('einstellungen')}>
+              <span className="sch-who-av" aria-hidden="true">
+                {initials(st.school.student)}
+              </span>
+              <span className="sch-who-text">
+                <b>{st.school.student}</b>
+                <span>{[st.school.name, st.school.type && !st.school.name.includes(st.school.type) ? st.school.type : '', st.school.klasse ? `Klasse ${st.school.klasse}` : '', st.school.town && !st.school.name.includes(st.school.town) ? st.school.town : ''].filter(Boolean).join(' · ') || 'Schule'}</span>
+              </span>
+            </a>
+          ) : (
+            <p className="sch-eyebrow">{school || 'Schule'}</p>
+          )}
           <p className="sch-period">{pc.period.name}</p>
           {pc.overall != null ? (
             <div className="sch-avg">
@@ -311,6 +330,10 @@ export function SchoolCard({ compact }: { compact?: boolean }) {
           <p>Damit Parlix weiß, wo du lernst.</p>
         </div>
       )}
+      <label className="nf-field">
+        <span className="nf-label">Dein Name</span>
+        <input className="nf-input" value={s.student} placeholder="Vor- und Nachname" autoComplete="name" onChange={(e) => setS({ ...s, student: e.target.value })} />
+      </label>
       <div className="nf-row2">
         <label className="nf-field">
           <span className="nf-label">Name der Schule</span>
@@ -340,9 +363,9 @@ export function SchoolCard({ compact }: { compact?: boolean }) {
         <button
           type="button"
           className="btn btn-primary"
-          disabled={!s.name.trim() || !changed}
+          disabled={(!s.name.trim() && !s.student.trim()) || !changed}
           onClick={() => {
-            noten.setSchool({ name: s.name.trim(), type: s.type, klasse: s.klasse.trim(), town: s.town.trim() })
+            noten.setSchool({ student: s.student.trim(), name: s.name.trim(), type: s.type, klasse: s.klasse.trim(), town: s.town.trim() })
             setSaved(true)
           }}
         >

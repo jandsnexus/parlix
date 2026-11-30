@@ -3,7 +3,8 @@ import { Icon } from '../components/Icon'
 import { Sphere } from '../components/Sphere'
 import { openModes } from '../components/ModeMenu'
 import { href } from '../lib/router'
-import { langProgress, streak, todayLog, useStore } from '../lib/store'
+import { firstName, useNoten } from '../lib/noten'
+import { langProgress, streak, todayLog, useStore, wordStats } from '../lib/store'
 
 const GREETING = { fusha: 'مَرْحَبًا', fr: 'Bonjour', darija: 'سلام' }
 
@@ -18,6 +19,7 @@ function greeting(d = new Date()) {
 
 export default function Home() {
   const { state } = useStore()
+  const name = firstName(useNoten().school)
   const last = state.settings.lastLang
   const lastLang = last ? LANGUAGES[last] : null
   const date = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -31,7 +33,10 @@ export default function Home() {
         </button>
         <div className="home-greet">
           <p className="home-date">{date}</p>
-          <h1>{greeting()}</h1>
+          <h1>
+            {greeting()}
+            {name && <span className="home-name">, {name}</span>}
+          </h1>
           <div className="home-meta">
             <span>
               <Icon name="bolt" size={15} /> {xpToday} XP heute
@@ -56,28 +61,45 @@ export default function Home() {
             const s = state.langs[id]
             const p = langProgress(id, s)
             const st = streak(s)
+            const ws = wordStats(id, s)
             return (
               <a key={id} href={href({ lang: id })} className={`lang-card theme-${id}`}>
-                <div className="lang-card-top">
-                  <span className="lang-card-badge">{l.short}</span>
-                  <span className={`lang-card-native ${l.rtl ? 'ar' : ''}`} dir={l.rtl ? 'rtl' : 'ltr'}>
-                    {GREETING[id]}
+                <div className="lc-head">
+                  <span className="lc-badge">
+                    <span className="lc-dot" />
+                    {l.short}
+                  </span>
+                  <span className="lc-go" aria-hidden="true">
+                    <Icon name="next" size={16} />
                   </span>
                 </div>
-                <h3>{l.name}</h3>
-                <p className="lang-card-sub">{l.tagline}</p>
-                <div className="bar" aria-label={`Fortschritt ${p} Prozent`}>
-                  <span style={{ width: `${Math.max(p, 2)}%` }} />
-                </div>
-                <div className="lang-card-foot">
-                  <span>{p} % gelernt</span>
-                  <span className="row-gap">
-                    <Icon name="fire" size={16} /> {st} {st === 1 ? 'Tag' : 'Tage'}
-                  </span>
-                </div>
-                <span className="lang-card-cta">
-                  Loslegen <Icon name="next" size={16} />
+                <span className={`lc-native ${l.rtl ? 'ar' : ''}`} dir={l.rtl ? 'rtl' : 'ltr'}>
+                  {GREETING[id]}
                 </span>
+                <h3>{l.name}</h3>
+                <p className="lc-sub">{l.tagline}</p>
+                <dl className="lc-stats">
+                  <div>
+                    <dt>Wörter</dt>
+                    <dd>{ws.seen}</dd>
+                  </div>
+                  <div>
+                    <dt>Fällig</dt>
+                    <dd className={ws.due > 0 ? 'hot' : ''}>{ws.due}</dd>
+                  </div>
+                  <div>
+                    <dt>Serie</dt>
+                    <dd>
+                      {st} <small>{st === 1 ? 'Tag' : 'Tage'}</small>
+                    </dd>
+                  </div>
+                </dl>
+                <div className="lc-prog" aria-label={`Fortschritt ${p} Prozent`}>
+                  <span className="lc-track">
+                    <span style={{ width: `${Math.max(p, 1.5)}%` }} />
+                  </span>
+                  <span className="lc-pct">{p} %</span>
+                </div>
               </a>
             )
           })}

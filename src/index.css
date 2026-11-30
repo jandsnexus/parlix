@@ -326,20 +326,26 @@ select {
 }
 .lang-pill:hover {
   color: #fff;
-  background: color-mix(in srgb, var(--pc) 12%, transparent);
+  background: rgba(255, 255, 255, 0.06);
 }
 .lang-pill.active {
   color: #fff;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--pc) 38%, transparent), color-mix(in srgb, var(--pc) 12%, transparent));
-  border-color: color-mix(in srgb, var(--pc) 55%, transparent);
-  box-shadow: 0 0 18px color-mix(in srgb, var(--pc) 35%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.05));
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 14px rgba(0, 0, 0, 0.25),
+    0 0 22px color-mix(in srgb, var(--pc) 18%, transparent);
+}
+.lang-pill.active .lang-dot {
+  transform: scale(1.15);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pc) 22%, transparent), 0 0 10px var(--pc);
 }
 .lang-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--pc);
-  box-shadow: 0 0 8px var(--pc);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--pc) 70%, transparent);
+  transition: transform 0.35s ease, box-shadow 0.35s ease;
 }
 
 .icon-btn {
@@ -601,6 +607,9 @@ select {
   letter-spacing: -0.02em;
   line-height: 1.05;
 }
+.home-name {
+  color: rgba(214, 226, 240, 0.55);
+}
 .home-meta {
   display: flex;
   gap: 16px;
@@ -663,70 +672,159 @@ select {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 22px;
-  border-radius: var(--radius);
-  background: linear-gradient(160deg, var(--raised), var(--bg) 120%);
-  border: 1px solid var(--line-strong);
-  color: var(--text);
+  padding: 20px 20px 18px;
+  border-radius: 20px;
+  color: #eef3fa;
   overflow: hidden;
-  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease;
+  isolation: isolate;
+  background:
+    radial-gradient(130% 90% at 100% 0%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 58%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.015)),
+    #0b1424;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 14px 34px rgba(0, 0, 0, 0.28);
+  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.4s ease, box-shadow 0.4s ease;
 }
-.lang-card::after {
+.lang-card::before {
   content: '';
   position: absolute;
-  inset: auto -40px -60px auto;
-  width: 180px;
-  height: 180px;
-  border-radius: 50%;
-  background: var(--glow);
-  filter: blur(30px);
+  inset: 0 18px auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 80%, transparent), transparent);
+  opacity: 0.7;
 }
 @media (hover: hover) {
   .lang-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+    transform: translateY(-3px);
+    border-color: color-mix(in srgb, var(--accent) 35%, rgba(255, 255, 255, 0.08));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 20px 44px rgba(0, 0, 0, 0.34),
+      0 0 0 1px color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+  .lang-card:hover .lc-go {
+    background: var(--accent);
+    color: #06101c;
+    transform: translateX(2px);
   }
 }
-.lang-card-top {
+.lang-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.lc-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
 }
-.lang-card-badge {
-  font-family: var(--font-brand);
-  font-size: 0.72rem;
-  letter-spacing: 0.14em;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-.lang-card-native {
-  font-size: 1.6rem;
-  color: var(--accent);
-}
-.lang-card h3 {
-  font-size: 1.4rem;
-}
-.lang-card-sub {
-  color: var(--muted);
-  font-size: 0.92rem;
-  min-height: 2.8em;
-}
-.lang-card-foot {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-.lang-card-cta {
+.lc-badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  color: var(--accent);
-  font-weight: 500;
+  gap: 7px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: rgba(226, 236, 248, 0.7);
+}
+.lc-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+}
+.lc-go {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(238, 243, 250, 0.8);
+  transition: background 0.3s ease, color 0.3s ease, transform 0.3s ease;
+}
+.lc-native {
+  margin-top: 18px;
+  font-size: 2.1rem;
+  line-height: 1.15;
+  font-weight: 300;
+  color: color-mix(in srgb, var(--accent) 85%, #fff);
+  align-self: flex-start;
+}
+.lc-native.ar {
+  font-family: var(--font-ar);
+  font-weight: 400;
+}
+.lang-card h3 {
+  margin-top: 8px;
+  font-size: 1.18rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.lc-sub {
   margin-top: 4px;
+  color: rgba(214, 226, 240, 0.6);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+.lc-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: auto 0 0;
+  padding-top: 18px;
+}
+.lc-stats > div {
+  padding: 10px 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.lc-stats > div + div {
+  padding-left: 12px;
+  border-left: 1px solid rgba(255, 255, 255, 0.07);
+}
+.lc-stats dt {
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(214, 226, 240, 0.5);
+}
+.lc-stats dd {
+  margin: 2px 0 0;
+  font-size: 1.15rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.lc-stats dd small {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: rgba(214, 226, 240, 0.55);
+}
+.lc-stats dd.hot {
+  color: color-mix(in srgb, var(--accent) 80%, #fff);
+}
+.lc-prog {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+.lc-track {
+  flex: 1;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+.lc-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 55%, transparent), var(--accent));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+.lc-pct {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: rgba(214, 226, 240, 0.65);
+  font-variant-numeric: tabular-nums;
 }
 
 .module-list {
@@ -3308,9 +3406,14 @@ select {
   visibility: hidden;
 }
 .gate.portal-on .gate-orb-fly {
+  /* die Kugel sammelt sich zu einem Lichtpunkt */
+  transform: scale(0.04);
   opacity: 0;
-  transform: scale(1.4);
-  transition: opacity 0.7s ease 0.15s, transform 1.1s cubic-bezier(0.16, 1, 0.3, 1);
+  filter: brightness(1.8);
+  transition:
+    transform 0.62s cubic-bezier(0.55, 0, 0.85, 0.3) 0.14s,
+    filter 0.5s ease 0.14s,
+    opacity 0.16s ease 0.66s;
 }
 .gate.portal-on .gate-status,
 .gate.portal-on .gate-bar,
@@ -3318,58 +3421,76 @@ select {
 .gate.portal-on .code-panel,
 .gate.portal-on .gate-cancel {
   opacity: 0 !important;
-  transform: translateY(10px);
-  transition: opacity 0.4s ease, transform 0.4s ease;
+  transform: translateY(8px) scale(0.985);
+  transition: opacity 0.35s ease, transform 0.45s ease;
   pointer-events: none;
 }
 .portal {
-  display: none;
   position: absolute;
   inset: 0;
   z-index: 5;
   pointer-events: none;
   overflow: hidden;
 }
+/* vorbereitet, aber außerhalb des Bildes – so ist die Kugel schon fertig gezeichnet */
+.portal:not(.on) {
+  visibility: hidden;
+  transform: translateX(-300vw);
+}
 .portal-bg {
   position: absolute;
   inset: 0;
   opacity: 0;
   background:
-    radial-gradient(60vmax 60vmax at 50% 50%, rgba(196, 140, 255, 0.55), transparent 60%),
-    radial-gradient(circle at 50% 50%, #7c3aed 0%, #4c1d95 30%, #24104f 62%, #0d0620 100%);
+    radial-gradient(50vmax 50vmax at var(--ox, 50%) var(--oy, 50%), rgba(190, 140, 255, 0.42), transparent 62%),
+    radial-gradient(140vmax 140vmax at var(--ox, 50%) var(--oy, 50%), #5b21b6 0%, #3b1680 22%, #1f0d4a 48%, #0c0722 78%);
+}
+.portal-core {
+  position: absolute;
+  width: 22vmin;
+  height: 22vmin;
+  margin: -11vmin 0 0 -11vmin;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, rgba(233, 213, 255, 0.9) 18%, rgba(192, 132, 252, 0.35) 45%, transparent 70%);
+  animation: portal-core 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes portal-core {
+  0% {
+    opacity: 1;
+    transform: scale(0.15);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.4);
+  }
 }
 .portal-ring {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 40vmin;
-  height: 40vmin;
-  margin: -20vmin 0 0 -20vmin;
+  width: 30vmin;
+  height: 30vmin;
+  margin: -15vmin 0 0 -15vmin;
   border-radius: 50%;
-  border: 1.5px solid rgba(216, 180, 254, 0.75);
-  box-shadow: 0 0 24px rgba(192, 132, 252, 0.6), inset 0 0 24px rgba(192, 132, 252, 0.35);
+  border: 1px solid rgba(233, 213, 255, 0.8);
+  box-shadow: 0 0 30px rgba(192, 132, 252, 0.45), inset 0 0 30px rgba(192, 132, 252, 0.25);
   opacity: 0;
-  animation: portal-ring 1.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: portal-ring 1.7s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .portal-ring.r2 {
-  animation-delay: 0.18s;
-  border-color: rgba(129, 140, 248, 0.7);
-}
-.portal-ring.r3 {
-  animation-delay: 0.36s;
-  border-width: 1px;
+  animation-delay: 0.16s;
+  animation-duration: 1.9s;
+  border-color: rgba(196, 181, 253, 0.45);
 }
 @keyframes portal-ring {
   0% {
     opacity: 0;
-    transform: scale(0.2);
+    transform: scale(0.1);
   }
-  20% {
+  12% {
     opacity: 1;
   }
   100% {
     opacity: 0;
-    transform: scale(3.2);
+    transform: scale(4.2);
   }
 }
 .portal-burst {
@@ -3378,17 +3499,16 @@ select {
   width: 100%;
   height: 100%;
 }
-.portal-shift .portal-burst,
-.portal-fly .portal-burst {
+.ps-fly .portal-burst {
   opacity: 0;
-  transition: opacity 0.6s ease;
+  transition: opacity 0.5s ease;
 }
 .portal-fly {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: min(88vw, 64vh, 620px);
-  height: min(88vw, 64vh, 620px);
+  width: min(92vw, 70vh, 660px);
+  height: min(92vw, 70vh, 660px);
   translate: -50% -50%;
   transform-origin: center;
   will-change: transform;
@@ -3397,14 +3517,13 @@ select {
   position: absolute;
   inset: 0;
   transform-origin: center;
-  will-change: transform, opacity;
+  will-change: transform, opacity, filter;
 }
-.portal-sphere {
-  position: absolute;
-  inset: 0;
-}
-.portal-sphere.blue {
-  opacity: 0;
+@media (prefers-reduced-motion: reduce) {
+  .portal-ring,
+  .portal-core {
+    display: none;
+  }
 }
 
 /* ============ Code-Feld und Entsperren-Knopf ============ */
@@ -3523,9 +3642,4 @@ select {
   color: rgba(251, 143, 143, 0.7);
 }
 
-.portal.on {
-  display: block;
-}
-.portal-sphere.off {
-  display: none;
-}
+

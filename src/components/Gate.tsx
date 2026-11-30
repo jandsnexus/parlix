@@ -160,9 +160,9 @@ export function Gate({ locked, onReveal, onDone, onCancel, quick }: { locked: bo
       setPhase('granted')
       setMsg('')
       setFlash((f) => ({ key: f.key + 1, kind: 'success' }))
-      // lila Eingang statt direktem Flug
+      // lila Eingang statt direktem Flug – die Kugel sammelt sich sofort zum Lichtpunkt
       done.current = true
-      window.setTimeout(() => setPortal(true), 380)
+      setPortal(true)
     } else {
       setFlash((fl) => ({ key: fl.key + 1, kind: 'error' }))
       setFailKey((k) => k + 1)

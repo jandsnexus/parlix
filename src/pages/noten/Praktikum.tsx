@@ -518,6 +518,7 @@ function Bericht({ ph, busy, onAdd, onRemove }: { ph: PraktikumPhase; busy: bool
   const pages = ph.files.filter((f) => f.kind === 'seite')
   const all = [...(cover ? [cover] : []), ...pages]
   const coverUrl = useBlobUrl(cover?.id)
+  const firstUrl = useBlobUrl((cover ?? pages[0])?.id)
   const empty = !cover && pages.length === 0
 
   /** Seite innerhalb der Liste verschieben */
@@ -538,11 +539,6 @@ function Bericht({ ph, busy, onAdd, onRemove }: { ph: PraktikumPhase; busy: bool
         <h2>Praktikumsbericht</h2>
         {!empty && (
           <div className="rp-head-actions">
-            {!edit && (
-              <button type="button" className="nf-link" onClick={() => setReader(0)}>
-                Durchblättern
-              </button>
-            )}
             <button type="button" className={`rp-edit ${edit ? 'on' : ''}`} onClick={() => setEdit((x) => !x)}>
               {edit ? (
                 <>
@@ -560,81 +556,103 @@ function Bericht({ ph, busy, onAdd, onRemove }: { ph: PraktikumPhase; busy: bool
       <input ref={coverIn} type="file" hidden accept="image/*" onChange={(e) => (void onAdd(e.target.files, 'deckblatt'), (e.target.value = ''))} />
       <input ref={pagesIn} type="file" hidden accept="image/*" multiple onChange={(e) => (void onAdd(e.target.files, 'seite'), (e.target.value = ''))} />
 
-      <div className={`rp ${empty ? 'empty' : ''} ${edit ? 'editing' : ''}`}>
-        <div className="rp-cover-col">
-          {cover && coverUrl ? (
-            <button type="button" className="rp-cover" onClick={() => (edit ? coverIn.current?.click() : setReader(0))} aria-label={edit ? 'Deckblatt ersetzen' : 'Deckblatt ansehen'}>
-              <img src={coverUrl} alt="Deckblatt" />
-              {edit && (
-                <span className="rp-cover-edit">
-                  <Icon name="upload" size={18} /> Ersetzen
-                </span>
-              )}
+      {!edit && !empty ? (
+        <div className="rp rp-book">
+          <button type="button" className="rp-cover" onClick={() => setReader(0)} aria-label="Bericht durchblättern">
+            {firstUrl ? <img src={firstUrl} alt={cover ? 'Deckblatt' : 'Seite 1'} /> : null}
+            <span className="rp-open" aria-hidden="true">
+              {all.length} {all.length === 1 ? 'Blatt' : 'Blätter'}
+            </span>
+          </button>
+          <div className="rp-book-info">
+            <span className="rp-caption">{phaseName(ph)}</span>
+            <strong>Praktikumsbericht</strong>
+            <span className="rp-book-meta">
+              {[cover ? 'Deckblatt' : '', pages.length ? `${pages.length} ${pages.length === 1 ? 'Seite' : 'Seiten'}` : ''].filter(Boolean).join(' + ')}
+            </span>
+            <button type="button" className="btn btn-primary" onClick={() => setReader(0)}>
+              Durchblättern <Icon name="next" size={16} />
             </button>
-          ) : cover ? (
-            <span className="rp-cover" />
-          ) : !empty && !edit ? (
-            <span className="rp-slot cover ghost">Kein Deckblatt</span>
-          ) : (
-            <button type="button" className="rp-slot cover" disabled={busy} onClick={() => coverIn.current?.click()}>
-              <Icon name="upload" size={22} />
-              <strong>Deckblatt</strong>
-              <span>Foto aufnehmen oder auswählen</span>
-            </button>
-          )}
-          <span className="rp-caption">Deckblatt</span>
+            {!cover && <span className="rp-book-hint">Tipp: Über „Bearbeiten“ ein Deckblatt hinzufügen.</span>}
+          </div>
         </div>
-
-        <div className="rp-pages-col">
-          {pages.length === 0 && (empty || edit) ? (
-            <button type="button" className="rp-slot pages" disabled={busy} onClick={() => pagesIn.current?.click()}>
-              <span className="rp-stack" aria-hidden="true">
-                <i />
-                <i />
-                <i />
-              </span>
-              <strong>Bericht-Seiten</strong>
-              <span>Alle Seiten auf einmal auswählen – sie werden in dieser Reihenfolge angezeigt</span>
-            </button>
-          ) : pages.length === 0 ? (
-            <p className="sch-empty">Noch keine Seiten – über „Bearbeiten“ hinzufügen.</p>
-          ) : (
-            <>
-              <div className="rp-pages">
-                {pages.map((f, i) => (
-                  <div key={f.id} className="rp-page-wrap">
-                    <Page f={f} n={`Seite ${i + 1}`} onOpen={() => setReader(i + (cover ? 1 : 0))} />
-                    {edit && (
-                      <span className="rp-tools">
-                        <button type="button" aria-label="Nach vorne" disabled={i === 0} onClick={() => move(f, -1)}>
-                          <Icon name="back" size={14} />
-                        </button>
-                        <button type="button" aria-label="Seite löschen" className="del" onClick={() => void onRemove(f)}>
-                          <Icon name="trash" size={14} />
-                        </button>
-                        <button type="button" aria-label="Nach hinten" disabled={i === pages.length - 1} onClick={() => move(f, 1)}>
-                          <Icon name="next" size={14} />
-                        </button>
-                      </span>
-                    )}
-                  </div>
-                ))}
+      ) : (
+        <div className={`rp ${empty ? 'empty' : ''} ${edit ? 'editing' : ''}`}>
+          <div className="rp-cover-col">
+            {cover && coverUrl ? (
+              <button type="button" className="rp-cover" onClick={() => (edit ? coverIn.current?.click() : setReader(0))} aria-label={edit ? 'Deckblatt ersetzen' : 'Deckblatt ansehen'}>
+                <img src={coverUrl} alt="Deckblatt" />
                 {edit && (
-                  <button type="button" className="rp-page add" disabled={busy} onClick={() => pagesIn.current?.click()} aria-label="Seiten hinzufügen">
-                    <span className="rp-paper">
-                      <Icon name="plus" size={22} />
-                    </span>
-                    <span className="rp-num">Seiten hinzufügen</span>
-                  </button>
+                  <span className="rp-cover-edit">
+                    <Icon name="upload" size={18} /> Ersetzen
+                  </span>
                 )}
-              </div>
-              <span className="rp-caption">
-                {pages.length} {pages.length === 1 ? 'Seite' : 'Seiten'}
-              </span>
-            </>
-          )}
+              </button>
+            ) : cover ? (
+              <span className="rp-cover" />
+            ) : !empty && !edit ? (
+              <span className="rp-slot cover ghost">Kein Deckblatt</span>
+            ) : (
+              <button type="button" className="rp-slot cover" disabled={busy} onClick={() => coverIn.current?.click()}>
+                <Icon name="upload" size={22} />
+                <strong>Deckblatt</strong>
+                <span>Foto aufnehmen oder auswählen</span>
+              </button>
+            )}
+            <span className="rp-caption">Deckblatt</span>
+          </div>
+  
+          <div className="rp-pages-col">
+            {pages.length === 0 && (empty || edit) ? (
+              <button type="button" className="rp-slot pages" disabled={busy} onClick={() => pagesIn.current?.click()}>
+                <span className="rp-stack" aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <strong>Bericht-Seiten</strong>
+                <span>Alle Seiten auf einmal auswählen – sie werden in dieser Reihenfolge angezeigt</span>
+              </button>
+            ) : pages.length === 0 ? (
+              <p className="sch-empty">Noch keine Seiten – über „Bearbeiten“ hinzufügen.</p>
+            ) : (
+              <>
+                <div className="rp-pages">
+                  {pages.map((f, i) => (
+                    <div key={f.id} className="rp-page-wrap">
+                      <Page f={f} n={`Seite ${i + 1}`} onOpen={() => setReader(i + (cover ? 1 : 0))} />
+                      {edit && (
+                        <span className="rp-tools">
+                          <button type="button" aria-label="Nach vorne" disabled={i === 0} onClick={() => move(f, -1)}>
+                            <Icon name="back" size={14} />
+                          </button>
+                          <button type="button" aria-label="Seite löschen" className="del" onClick={() => void onRemove(f)}>
+                            <Icon name="trash" size={14} />
+                          </button>
+                          <button type="button" aria-label="Nach hinten" disabled={i === pages.length - 1} onClick={() => move(f, 1)}>
+                            <Icon name="next" size={14} />
+                          </button>
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                  {edit && (
+                    <button type="button" className="rp-page add" disabled={busy} onClick={() => pagesIn.current?.click()} aria-label="Seiten hinzufügen">
+                      <span className="rp-paper">
+                        <Icon name="plus" size={22} />
+                      </span>
+                      <span className="rp-num">Seiten hinzufügen</span>
+                    </button>
+                  )}
+                </div>
+                <span className="rp-caption">
+                  {pages.length} {pages.length === 1 ? 'Seite' : 'Seiten'}
+                </span>
+              </>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {reader != null && all.length > 0 && (
         <Reader

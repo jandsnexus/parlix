@@ -54,6 +54,8 @@ export interface Exam {
 }
 
 export interface School {
+  /** Name der Schülerin / des Schülers */
+  student: string
   name: string
   type: string
   town: string
@@ -458,7 +460,7 @@ function fresh(): NotenState {
   const p: Period = { id: uid('p'), name: halfName(), system: 'noten', created: Date.now() }
   return {
     v: 3,
-    school: { name: '', type: '', town: '', klasse: '' },
+    school: { student: '', name: '', type: '', town: '', klasse: '' },
     periods: [p],
     activePeriod: p.id,
     subjects: [],
@@ -711,6 +713,16 @@ export function daysUntil(date: string): number {
 
 export function dateText(date: string, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }): string {
   return parseDate(date).toLocaleDateString('de-DE', opts)
+}
+
+export function firstName(s: School): string {
+  return s.student.trim().split(/\s+/)[0] ?? ''
+}
+
+export function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (!parts.length) return ''
+  return ((parts[0][0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase()
 }
 
 export function schoolLine(s: School): string {

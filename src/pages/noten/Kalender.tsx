@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Icon } from '../../components/Icon'
-import { SUBJECT_COLORS, blockDays, daysUntil, parseDate, phaseName, praktikumFor, useNoten } from '../../lib/noten'
+import { SUBJECT_COLORS, blockDays, daysUntil, label, parseDate, phaseName, praktikumFor, tone, useNoten } from '../../lib/noten'
 import { todayStr } from '../../lib/util'
 import type { Open } from './Noten'
 import { ExamRow, GradeRow, Sheets, gradeFromExam } from './Noten'
@@ -62,7 +62,14 @@ export function Kalender() {
   const selP = pDays.get(sel)
   const selEntry = entryOn(sel)
   const upcoming = exams.filter((e) => !e.gradeId && daysUntil(e.date) >= 0).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8)
-  const missing = exams.filter((e) => !e.gradeId && daysUntil(e.date) < 0 && e.kind !== 'Sonstiges').sort((a, b) => b.date.localeCompare(a.date))
+  const past = exams.filter((e) => daysUntil(e.date) < 0 || (e.gradeId && daysUntil(e.date) === 0)).sort((a, b) => b.date.localeCompare(a.date))
+  const missingCount = past.filter((e) => !e.gradeId && e.kind !== 'Sonstiges').length
+  const [allPast, setAllPast] = useState(false)
+  const pastShown = allPast ? past : past.slice(0, 6)
+  const resultOf = (gradeId: string | null) => {
+    const g = gradeId ? grades.find((x) => x.id === gradeId) : undefined
+    return g ? { text: label(g.value, sys, st.settings.tendency), color: tone(g.value, sys) } : undefined
+  }
 
   return (
     <div className="page sch-page">
@@ -130,6 +137,19 @@ export function Kalender() {
         </div>
       </section>
 
+      {upcoming.length > 0 && (
+        <section className="sch-section">
+          <div className="sch-section-head">
+            <h2>Kommende Termine</h2>
+          </div>
+          <div className="nf-exams">
+            {upcoming.map((e) => (
+              <ExamRow key={e.id} e={e} sub={subOf(e.subjectId)} onOpen={() => setOpen({ kind: 'exam', exam: e })} />
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="sch-section">
         <div className="sch-section-head">
           <h2>{parseDate(sel).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
@@ -164,29 +184,32 @@ export function Kalender() {
         </div>
       </section>
 
-      {missing.length > 0 && (
+      {past.length > 0 && (
         <section className="sch-section">
           <div className="sch-section-head">
-            <h2>Note fehlt noch</h2>
+            <h2>Vergangene Termine</h2>
+            {missingCount > 0 && <span className="nf-count soon">{missingCount} ohne Note</span>}
           </div>
           <div className="nf-exams">
-            {missing.map((e) => (
-              <ExamRow key={e.id} e={e} sub={subOf(e.subjectId)} onOpen={() => setOpen({ kind: 'exam', exam: e })} onGrade={() => setOpen(gradeFromExam(e, subOf(e.subjectId)))} />
-            ))}
+            {pastShown.map((e) => {
+              const needs = !e.gradeId && e.kind !== 'Sonstiges'
+              return (
+                <ExamRow
+                  key={e.id}
+                  e={e}
+                  sub={subOf(e.subjectId)}
+                  onOpen={() => setOpen({ kind: 'exam', exam: e })}
+                  onGrade={needs ? () => setOpen(gradeFromExam(e, subOf(e.subjectId))) : undefined}
+                  result={resultOf(e.gradeId)}
+                />
+              )
+            })}
           </div>
-        </section>
-      )}
-
-      {upcoming.length > 0 && (
-        <section className="sch-section">
-          <div className="sch-section-head">
-            <h2>Kommende Termine</h2>
-          </div>
-          <div className="nf-exams">
-            {upcoming.map((e) => (
-              <ExamRow key={e.id} e={e} sub={subOf(e.subjectId)} onOpen={() => setOpen({ kind: 'exam', exam: e })} />
-            ))}
-          </div>
+          {past.length > 6 && (
+            <button type="button" className="nf-link nf-more" onClick={() => setAllPast(!allPast)}>
+              {allPast ? 'Weniger anzeigen' : `Alle ${past.length} anzeigen`}
+            </button>
+          )}
         </section>
       )}
 

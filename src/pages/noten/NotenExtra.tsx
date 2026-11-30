@@ -18,6 +18,11 @@ import {
   noten,
   overallTimeline,
   percentToIhk,
+  finalText,
+  daysUntil,
+  praktikumDays,
+  praktikumFor,
+  phaseName,
   percentToPoints,
   pointsLabel,
   pointsToNote,
@@ -26,6 +31,7 @@ import {
   word,
 } from '../../lib/noten'
 import { nhref } from '../../lib/router'
+import { todayStr } from '../../lib/util'
 import { isUnlocked } from '../../lib/lock'
 import { GradePicker, Seg } from './Sheets'
 import { blobToDataUrl, clearBlobs, dataUrlToBlob, getBlob, putBlob } from '../../lib/files'
@@ -42,7 +48,7 @@ function Head({ eyebrow, title }: { eyebrow: string; title: string }) {
 
 /* ================= Rechner ================= */
 
-type Tool = 'schnitt' | 'klausur' | 'tabelle' | 'abi'
+type Tool = 'schnitt' | 'klausur' | 'abi'
 
 export function Rechner() {
   const [tool, setTool] = useState<Tool>('schnitt')
@@ -55,13 +61,11 @@ export function Rechner() {
         items={[
           { value: 'schnitt', label: 'Schnitt' },
           { value: 'klausur', label: 'Punkte → Note' },
-          { value: 'tabelle', label: 'Tabelle' },
           { value: 'abi', label: 'Abi' },
         ]}
       />
       {tool === 'schnitt' && <Schnitt />}
       {tool === 'klausur' && <Klausur />}
-      {tool === 'tabelle' && <Tabelle />}
       {tool === 'abi' && <Abi />}
     </div>
   )
@@ -226,31 +230,6 @@ function Klausur() {
   )
 }
 
-function Tabelle() {
-  return (
-    <section className="sch-card">
-      <div className="nf-table" role="table" aria-label="Punkte in Noten">
-        <div className="nf-tr nf-th" role="row">
-          <span>Punkte</span>
-          <span>Note</span>
-          <span>Dezimal</span>
-          <span>Bewertung</span>
-          <span>ab %</span>
-        </div>
-        {Array.from({ length: 16 }, (_, i) => 15 - i).map((p) => (
-          <div key={p} className="nf-tr" role="row">
-            <b style={{ color: tone(p, 'punkte') }}>{p}</b>
-            <span>{pointsLabel(p)}</span>
-            <span>{p === 0 ? '6,0' : comma(Math.max(0.7, pointsToNote(p)), 1)}</span>
-            <span>{word(p, 'punkte')}</span>
-            <span>{p === 0 ? '< 20' : KMK_KEY[15 - p]}</span>
-          </div>
-        ))}
-      </div>
-      <p className="sch-hint">Note = (17 − Punkte) ÷ 3. 0 Punkte entsprechen der 6.</p>
-    </section>
-  )
-}
 
 function Abi() {
   const [p, setP] = useState('')
@@ -326,6 +305,43 @@ export function Statistik() {
   }).filter((x) => x.n)
   const periods = st.periods.map((p) => ({ p, v: calcPeriod(st, p.id).overall })).filter((x) => x.v != null)
   const range = (v: number) => (sys === 'punkte' ? v / 15 : (6 - v) / 5)
+  const t = st.settings.tendency
+  const today = todayStr()
+
+  // Beste / schwächste Einzelnote
+  const byNote = [...grades].sort((a, b) => asNote(a.value, sys) - asNote(b.value, sys))
+  const best = byNote[0]
+  const worst = byNote[byNote.length - 1]
+  const subName = (id: string) => pc.subjects.find((x) => x.sub.id === id)?.sub.name ?? ''
+
+  // Termine
+  const exams = st.exams.filter((e) => subIds.has(e.subjectId) && e.kind !== 'Sonstiges')
+  const written = exams.filter((e) => e.date < today).length
+  const planned = exams.filter((e) => e.date >= today).sort((a, b) => a.date.localeCompare(b.date))
+  const nextIn = planned.length ? daysUntil(planned[0].date) : null
+
+  // Zeugnis-Vorschau
+  const finals = pc.subjects.filter((x) => x.calc.final != null).sort((a, b) => asNote(a.calc.final as number, sys) - asNote(b.calc.final as number, sys))
+  const good = finals.filter((x) => asNote(x.calc.final as number, sys) <= 2.5).length
+  const risk = finals.filter((x) => asNote(x.calc.final as number, sys) >= 4.5).length
+
+  // Noten pro Monat
+  const months = new Map<string, number[]>()
+  for (const g of grades) {
+    const k = g.date.slice(0, 7)
+    months.set(k, [...(months.get(k) ?? []), g.value])
+  }
+  const monthList = [...months.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-8).map(([k, v]) => ({ k, n: v.length, avg: v.reduce((s, x) => s + x, 0) / v.length }))
+  const maxM = Math.max(1, ...monthList.map((m) => m.n))
+  const thisMonth = months.get(today.slice(0, 7))?.length ?? 0
+
+  // Praktikum
+  const prak = praktikumFor(st)
+  const pDays = [...praktikumDays(prak)]
+  const pDone = pDays.filter((d) => d <= today).length
+  const absent = prak.entries.filter((e) => e.absent)
+  const excused = absent.filter((e) => e.excused !== false).length
+  const reports = prak.phases.filter((ph) => ph.files.some((f) => f.kind === 'deckblatt' || f.kind === 'seite')).length
 
   if (!grades.length)
     return (
@@ -356,6 +372,32 @@ export function Statistik() {
         <div>
           <span className="sch-stat-num sch-stat-text">{ranked.length > 1 ? ranked[ranked.length - 1].sub.name : '–'}</span>
           <span className="sch-num-label">Aufpassen bei</span>
+        </div>
+      </section>
+
+      <section className="sch-stats sch-stats-sm">
+        <div>
+          <span className="sch-stat-num" style={{ color: tone(best.value, sys) }}>
+            {label(best.value, sys, t)}
+          </span>
+          <span className="sch-num-label">Beste Note · {subName(best.subjectId)}</span>
+        </div>
+        <div>
+          <span className="sch-stat-num" style={{ color: tone(worst.value, sys) }}>
+            {label(worst.value, sys, t)}
+          </span>
+          <span className="sch-num-label">Schwächste · {subName(worst.subjectId)}</span>
+        </div>
+        <div>
+          <span className="sch-stat-num">
+            {written}
+            <small> / {written + planned.length}</small>
+          </span>
+          <span className="sch-num-label">Prüfungen geschrieben</span>
+        </div>
+        <div>
+          <span className="sch-stat-num">{nextIn == null ? '–' : nextIn === 0 ? 'heute' : nextIn}</span>
+          <span className="sch-num-label">{nextIn == null ? 'Keine Prüfung geplant' : nextIn === 0 ? 'Nächste Prüfung' : `Tage bis ${subName(planned[0].subjectId)}`}</span>
         </div>
       </section>
 
@@ -407,6 +449,90 @@ export function Statistik() {
           )}
         </section>
       </div>
+
+      <div className="sch-two">
+        {finals.length > 0 && (
+          <section className="sch-card">
+            <h3 className="sch-card-title">Zeugnis-Vorschau</h3>
+            <p className="st-sub">
+              {good} {good === 1 ? 'Fach' : 'Fächer'} sehr gut oder gut{risk > 0 ? ` · ${risk} gefährdet` : ' · nichts gefährdet'}
+            </p>
+            <div className="st-zeugnis">
+              {finals.map(({ sub, calc }) => (
+                <a key={sub.id} href={nhref('fach', sub.id)} className={`st-z ${asNote(calc.final as number, sys) >= 4.5 ? 'risk' : ''}`} style={{ ['--sc' as string]: SUBJECT_COLORS[sub.color] }}>
+                  <span className="st-z-name">{sub.name}</span>
+                  <b style={{ color: tone(calc.final, sys) }}>{finalText(calc.final, sys)}</b>
+                </a>
+              ))}
+            </div>
+          </section>
+        )}
+        <section className="sch-card">
+          <h3 className="sch-card-title">Noten pro Monat</h3>
+          <p className="st-sub">
+            {thisMonth} {thisMonth === 1 ? 'Note' : 'Noten'} in diesem Monat
+          </p>
+          <div className="nf-dist st-months">
+            {monthList.map((m) => (
+              <div key={m.k} className="nf-dist-col" title={`Ø ${avgText(m.avg, sys)}`}>
+                <span className="nf-dist-n">{m.n}</span>
+                <span className="nf-dist-bar" style={{ height: `${(m.n / maxM) * 100}%`, background: tone(m.avg, sys) }} />
+                <span className="nf-dist-l">{dateText(`${m.k}-01`, { month: 'short' }).replace('.', '')}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      {pDays.length > 0 && (
+        <section className="sch-card">
+          <div className="st-head">
+            <h3 className="sch-card-title">Praktikum</h3>
+            <a className="nf-link" href={nhref('praktikum')}>
+              Öffnen <Icon name="next" size={14} />
+            </a>
+          </div>
+          <div className="st-prak">
+            <div>
+              <b>
+                {pDone}
+                <small> / {pDays.length}</small>
+              </b>
+              <span>Tage absolviert</span>
+              <span className="sch-bar">
+                <span style={{ width: `${Math.max(3, (pDone / pDays.length) * 100)}%`, background: 'var(--accent)' }} />
+              </span>
+            </div>
+            <div>
+              <b>{absent.length}</b>
+              <span>
+                Fehltage{absent.length > 0 ? ` · ${excused} entsch.${absent.length - excused ? `, ${absent.length - excused} unentsch.` : ''}` : ''}
+              </span>
+            </div>
+            <div>
+              <b>
+                {reports}
+                <small> / {prak.phases.length}</small>
+              </b>
+              <span>Berichte hochgeladen</span>
+            </div>
+            <div>
+              <b style={{ color: tone(pc.praktikum, sys) }}>{avgText(pc.praktikum, sys)}</b>
+              <span>
+                Schnitt aus {prak.phases.filter((ph) => ph.grade != null).length} {prak.phases.filter((ph) => ph.grade != null).length === 1 ? 'Phase' : 'Phasen'}
+              </span>
+            </div>
+          </div>
+          <div className="st-phases">
+            {prak.phases.map((ph) => (
+              <a key={ph.id} href={nhref('praktikum', ph.id)} className="st-phase">
+                <span>{phaseName(ph)}</span>
+                <b style={{ color: ph.grade != null ? tone(ph.grade, sys) : undefined }}>{ph.grade != null ? label(ph.grade, sys, t) : '–'}</b>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
 
       {periods.length > 1 && (
         <section className="sch-card">
@@ -533,7 +659,7 @@ export function Mehr() {
 
       <section className="sch-section">
         <div className="sch-section-head">
-          <h2>Schule</h2>
+          <h2>Du &amp; deine Schule</h2>
         </div>
         <SchoolCard compact />
       </section>
