@@ -3,13 +3,14 @@ import type { FormEvent } from 'react'
 import { checkCode, failedTries, registerFail, resetTries, setUnlocked } from '../lib/lock'
 import { Icon } from './Icon'
 import { Sphere } from './Sphere'
+import { Vault, VaultTicker } from './Vault'
 
 type Phase = 'charging' | 'code' | 'checking' | 'denied' | 'granted' | 'leaving' | 'cancel'
 
 const STEPS = [
-  { at: 0, text: 'Knoten werden initialisiert' },
-  { at: 0.32, text: 'Verbindungen werden aufgebaut' },
-  { at: 0.68, text: 'Netzwerk synchronisiert' },
+  { at: 0, text: 'Tresor wird geladen' },
+  { at: 0.34, text: 'Riegel werden geprüft' },
+  { at: 0.7, text: 'Verschlüsselung aktiv' },
 ]
 
 /**
@@ -32,6 +33,8 @@ export function Gate({ locked, onReveal, onDone, onCancel, quick }: { locked: bo
   const done = useRef(false)
   const [flash, setFlash] = useState<{ key: number; kind: 'error' | 'success' }>({ key: 0, kind: 'success' })
   const [landed, setLanded] = useState(false)
+  const [failKey, setFailKey] = useState(0)
+  const [tries, setTries] = useState(() => failedTries().count)
 
   // Header-Logo ausblenden, solange die Kugel hier ist – sie fliegt später dorthin
   useEffect(() => {
@@ -159,7 +162,9 @@ export function Gate({ locked, onReveal, onDone, onCancel, quick }: { locked: bo
       leave(1000)
     } else {
       setFlash((fl) => ({ key: fl.key + 1, kind: 'error' }))
+      setFailKey((k) => k + 1)
       const f = registerFail()
+      setTries(f.count)
       setPhase('denied')
       setMsg(f.until > Date.now() ? 'Zu viele Versuche. Bitte kurz warten.' : 'Code ungültig. Versuch es noch einmal.')
       setCode('')
@@ -175,10 +180,14 @@ export function Gate({ locked, onReveal, onDone, onCancel, quick }: { locked: bo
   const status = charging
     ? step.text
     : phase === 'granted' || (phase === 'leaving' && locked)
-      ? 'Zugang gewährt'
-      : !locked
-        ? 'Verbunden'
-        : 'Gesichert · Zugangscode erforderlich'
+      ? 'Tresor geöffnet'
+      : phase === 'checking'
+        ? 'Signatur wird geprüft'
+        : phase === 'denied'
+          ? 'Zugriff verweigert'
+          : !locked
+            ? 'Verbunden'
+            : 'Tresor versiegelt · Code erforderlich'
 
   const energy = phase === 'granted' ? 2 : phase === 'leaving' ? 1.1 : phase === 'denied' ? 0.5 : phase === 'checking' ? 1.5 : 1
   const leaving = phase === 'leaving'
@@ -192,6 +201,22 @@ export function Gate({ locked, onReveal, onDone, onCancel, quick }: { locked: bo
     >
       <div className="gate-bg" aria-hidden="true" />
       <div className="gate-grid" aria-hidden="true" />
+      {locked && (
+        <>
+          <div className="v-frame" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <i />
+          </div>
+          <div className="v-badge" aria-hidden="true">
+            <Icon name="lock" size={13} />
+            <span>TRESOR 01</span>
+            <b>{phase === 'granted' || leaving ? 'OFFEN' : 'VERSIEGELT'}</b>
+          </div>
+          <VaultTicker phase={phase} />
+        </>
+      )}
       <div className="gate-inner">
         <div ref={flyRef} className={`gate-orb-fly ${landed ? 'landed' : ''}`}>
           <div ref={orbRef} className="gate-orb">
@@ -201,12 +226,13 @@ export function Gate({ locked, onReveal, onDone, onCancel, quick }: { locked: bo
               introDuration={duration}
               energy={energy}
               spin={phase === 'granted' ? 1.8 : leaving ? 0.8 : 1}
-              rings={!leaving}
+              rings={false}
               charge={phase === 'code' || phase === 'checking' ? code.length : phase === 'granted' ? 12 : 0}
               flashKey={flash.key}
               flashKind={flash.kind}
               label="Parlix lädt"
             />
+            {locked && <Vault code={code} phase={phase} failKey={failKey} />}
           </div>
         </div>
 
@@ -243,6 +269,11 @@ export function Gate({ locked, onReveal, onDone, onCancel, quick }: { locked: bo
             <label htmlFor="parlix-code" className="code-label">
               Zugangscode
             </label>
+            <div className="code-cells" aria-hidden="true">
+              {Array.from({ length: 12 }, (_, i) => (
+                <i key={i} className={i < code.length ? 'on' : ''} />
+              ))}
+            </div>
             <div className="code-field">
               <Icon name="lock" size={18} className="code-ico" />
               <input
@@ -276,6 +307,12 @@ export function Gate({ locked, onReveal, onDone, onCancel, quick }: { locked: bo
             <p id="parlix-code-msg" className="code-msg">
               {msg}
             </p>
+            {tries > 0 && phase !== 'granted' && !leaving && (
+              <p className="code-tries">
+                Fehlversuche {tries}
+                {tries < 5 ? ` · noch ${5 - tries} bis zur Sperre` : ''}
+              </p>
+            )}
           </form>
         )}
         {!locked && charging && <p className="gate-skip">Tippen zum Überspringen</p>}
