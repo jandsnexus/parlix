@@ -1,27 +1,48 @@
 import { useState } from 'react'
 import type { LangId } from '../data'
 import { LANG_ORDER, LANGUAGES } from '../data'
-import { href } from '../lib/router'
+import { href, nhref } from '../lib/router'
+import { noten, useNoten } from '../lib/noten'
+import { openModes } from './ModeMenu'
 import { canRecognize, canSpeak, voiceName } from '../lib/speech'
 import { useStore } from '../lib/store'
 import { Icon } from './Icon'
 import { Sphere } from './Sphere'
 
-export function Header({ lang }: { lang: LangId | null }) {
+export function Header({ lang, area = 'lang' }: { lang: LangId | null; area?: 'lang' | 'noten' }) {
   const [open, setOpen] = useState(false)
   const { state, updateSettings } = useStore()
   const s = state.settings
+  const nst = useNoten()
 
   return (
     <header className="topbar">
       <div className="topbar-inner">
-        <a className="brand" href={href({})} aria-label="Parlix Startseite">
+        <button type="button" className="brand" onClick={(e) => openModes(e.currentTarget.querySelector('.brand-orb'))} aria-label="Parlix – Bereich wählen" aria-haspopup="dialog">
           <span className="brand-orb">
             <Sphere detail="mini" rings={false} radius={0.44} spin={0.6} label="Parlix" />
           </span>
           <span className="brand-word">PARLIX</span>
-        </a>
+        </button>
 
+        {area === 'noten' ? (
+          <div className="lang-switch period-switch">
+            <span className="lang-pill active" data-theme-pill="noten">
+              <span className="lang-dot" />
+              Noten
+            </span>
+            <label className="period-select">
+              <span className="sr-only">Halbjahr wählen</span>
+              <select value={nst.activePeriod} onChange={(e) => noten.setActive(e.target.value)}>
+                {nst.periods.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        ) : (
         <nav className="lang-switch" aria-label="Sprache wählen">
           <a className={`lang-pill ${lang === null ? 'active' : ''}`} href={href({})} data-theme-pill="de">
             <span className="lang-dot" />
@@ -34,13 +55,20 @@ export function Header({ lang }: { lang: LangId | null }) {
             </a>
           ))}
         </nav>
+        )}
 
-        <button type="button" className="icon-btn" aria-label="Einstellungen" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-          <Icon name="settings" />
-        </button>
+        {area === 'noten' ? (
+          <a className="icon-btn" aria-label="Noten-Einstellungen" href={nhref('einstellungen')}>
+            <Icon name="settings" />
+          </a>
+        ) : (
+          <button type="button" className="icon-btn" aria-label="Einstellungen" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+            <Icon name="settings" />
+          </button>
+        )}
       </div>
 
-      {open && (
+      {open && area === 'lang' && (
         <div className="settings-panel" role="dialog" aria-label="Einstellungen">
           <label className="setting">
             <span>Umschrift (Transliteration) anzeigen</span>

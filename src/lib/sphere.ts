@@ -21,6 +21,8 @@ export interface Detail {
   node?: number
   /** Knoten als Schriftzeichen (Arabisch, Französisch, Latein) */
   letters?: boolean
+  /** eigener Zeichenvorrat statt Arabisch/Französisch */
+  glyphs?: string[]
 }
 
 /* Zeichenvorrat: Arabisch (mit Vokalzeichen), Darija-Sonderzeichen, Französisch, Latein */
@@ -252,6 +254,7 @@ export class SphereRenderer {
     if (detail.letters) {
       const r = mulberry32(7)
       this.glyphOf = Array.from({ length: graph.n }, (_, i) => {
+        if (detail.glyphs) return detail.glyphs[Math.floor(r() * detail.glyphs.length)]
         if (graph.hub[i] && !graph.inner[i] && r() < 0.75) return WORDS[Math.floor(r() * WORDS.length)]
         const x = r()
         const set = x < 0.5 ? AR : x < 0.7 ? AR_VOC : x < 0.82 ? DARIJA : x < 0.92 ? FR : LA

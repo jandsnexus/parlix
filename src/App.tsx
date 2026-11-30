@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { LANGUAGES, MODULES, MODULE_COLOR, modulesFor } from './data'
 import { Header } from './components/Header'
 import { Icon } from './components/Icon'
-import { href, useRoute } from './lib/router'
+import { href, nhref, useRoute } from './lib/router'
+import { ModeMenu } from './components/ModeMenu'
+import Noten, { NOTEN_DOCK } from './pages/noten/Noten'
 import { StoreProvider, useStore } from './lib/store'
 import { Gate } from './components/Gate'
 import { isUnlocked, setUnlocked } from './lib/lock'
@@ -15,11 +17,12 @@ import Progress from './pages/Progress'
 import Coach from './pages/Coach'
 import Roots from './pages/Roots'
 
-const THEME_COLORS = { de: '#06122B', fusha: '#061A10', fr: '#031B2E', darija: '#1A0507' }
+const THEME_COLORS = { de: '#06122B', fusha: '#061A10', fr: '#031B2E', darija: '#1A0507', noten: '#0C0A1D' }
 
 function Shell() {
   const route = useRoute()
-  const theme = route.lang ?? 'de'
+  const isNoten = route.area === 'noten'
+  const theme = isNoten ? 'noten' : (route.lang ?? 'de')
   const { state, updateSettings } = useStore()
 
   useEffect(() => {
@@ -29,13 +32,34 @@ function Shell() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLORS[theme])
-    const l = route.lang ? LANGUAGES[route.lang].name : null
-    const m = route.module ? MODULES.find((x) => x.id === route.module)?.name : null
+    const l = isNoten ? 'Noten' : route.lang ? LANGUAGES[route.lang].name : null
+    const m = isNoten ? NOTEN_DOCK.find((d) => d.view === route.view)?.label : route.module ? MODULES.find((x) => x.id === route.module)?.name : null
     document.title = ['Parlix', l, m].filter(Boolean).join(' · ')
-  }, [theme, route.lang, route.module])
+  }, [theme, route.lang, route.module, isNoten, route.view])
 
   const lang = route.lang ? LANGUAGES[route.lang] : null
   const mod = route.module ? MODULES.find((m) => m.id === route.module) : null
+
+  if (isNoten) {
+    const active = route.view === 'fach' ? undefined : route.view
+    return (
+      <>
+        <Header lang={null} area="noten" />
+        <main className="main" data-area="noten">
+          <Noten view={route.view} id={route.id} />
+        </main>
+        <nav className="module-dock noten-dock" aria-label="Noten">
+          {NOTEN_DOCK.map((d) => (
+            <a key={d.label} href={nhref(d.view)} className={active === d.view ? 'active' : ''}>
+              <Icon name={d.icon} size={20} />
+              <span>{d.label}</span>
+            </a>
+          ))}
+        </nav>
+        <ModeMenu area="noten" />
+      </>
+    )
+  }
 
   return (
     <>
@@ -75,6 +99,7 @@ function Shell() {
           ))}
         </nav>
       )}
+      <ModeMenu area="lang" />
     </>
   )
 }

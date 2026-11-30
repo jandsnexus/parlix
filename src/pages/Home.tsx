@@ -1,6 +1,7 @@
 import { LANG_ORDER, LANGUAGES, MODULES, MODULE_COLOR } from '../data'
 import { Icon } from '../components/Icon'
 import { Sphere } from '../components/Sphere'
+import { openModes } from '../components/ModeMenu'
 import { href } from '../lib/router'
 import { langProgress, streak, todayLog, useStore } from '../lib/store'
 
@@ -25,9 +26,9 @@ export default function Home() {
   return (
     <div className="page home">
       <section className="home-hero">
-        <div className="home-orb">
+        <button type="button" className="home-orb" aria-label="Parlix – Bereich wählen" aria-haspopup="dialog" onClick={(e) => openModes(e.currentTarget)}>
           <Sphere detail="letters" label="Parlix" />
-        </div>
+        </button>
         <div className="home-greet">
           <p className="home-date">{date}</p>
           <h1>{greeting()}</h1>

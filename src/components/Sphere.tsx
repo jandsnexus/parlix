@@ -2,12 +2,16 @@ import { useEffect, useMemo, useRef } from 'react'
 import type { Detail } from '../lib/sphere'
 import { SphereRenderer, buildGraph, hexToRgb } from '../lib/sphere'
 
-export const DETAILS: Record<'hero' | 'heroLite' | 'medium' | 'letters' | 'lettersLite' | 'mini', Detail> = {
+const GRADE_GLYPHS = '1 2 3 4 5 6 1+ 2+ 3+ 1- 2- 3- 15 14 13 12 11 10 9 8 Ø % ∑ ×2 ½ ⅔ A B 1,0 1,3 2,7 ✓'.split(' ')
+
+export const DETAILS: Record<'hero' | 'heroLite' | 'medium' | 'letters' | 'lettersLite' | 'mini' | 'grades' | 'gradesLite', Detail> = {
   hero: { surface: 820, inner: 300 },
   heroLite: { surface: 560, inner: 200, line: 1.1, node: 1.1 },
   medium: { surface: 360, inner: 120, line: 1.2, node: 1.2 },
   letters: { surface: 900, inner: 360, letters: true },
   lettersLite: { surface: 620, inner: 240, letters: true, line: 1.05, node: 1.05 },
+  grades: { surface: 620, inner: 220, letters: true, glyphs: GRADE_GLYPHS },
+  gradesLite: { surface: 420, inner: 150, letters: true, glyphs: GRADE_GLYPHS, line: 1.05, node: 1.05 },
   mini: { surface: 150, inner: 30, line: 3, node: 5 },
 }
 
@@ -66,6 +70,7 @@ export function Sphere({
     const small = typeof window !== 'undefined' && (window.innerWidth < 600 || (navigator.hardwareConcurrency ?? 8) <= 4)
     if (detail === 'hero') return small ? 'heroLite' : 'hero'
     if (detail === 'letters') return small ? 'lettersLite' : 'letters'
+    if (detail === 'grades') return small ? 'gradesLite' : 'grades'
     return detail
   }, [detail])
   const graph = useMemo(() => buildGraph(DETAILS[chosen]), [chosen])
