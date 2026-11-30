@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Icon } from '../../components/Icon'
-import { SUBJECT_COLORS, blockDays, daysUntil, parseDate, useNoten } from '../../lib/noten'
+import { SUBJECT_COLORS, blockDays, daysUntil, parseDate, phaseName, praktikumFor, useNoten } from '../../lib/noten'
 import { todayStr, uid } from '../../lib/util'
 import type { Open } from './Noten'
 import { ExamRow, GradeRow, Sheets, gradeFromExam } from './Noten'
@@ -25,11 +25,12 @@ export function Kalender() {
   const exams = st.exams.filter((e) => subIds.has(e.subjectId))
   const grades = st.grades.filter((g) => subIds.has(g.subjectId))
 
+  const prak = praktikumFor(st)
   const pDays = useMemo(() => {
     const m = new Map<string, string>()
-    for (const b of st.praktikum.blocks) for (const d of blockDays(b)) m.set(d, b.title || 'Praktikum')
+    for (const b of prak.phases) for (const d of blockDays(b)) m.set(d, `Praktikum · ${phaseName(b)}`)
     return m
-  }, [st.praktikum.blocks])
+  }, [prak.phases])
 
   const cells = useMemo(() => {
     const first = new Date(month)
@@ -46,7 +47,7 @@ export function Kalender() {
 
   const examsOn = (iso: string) => exams.filter((e) => e.date === iso)
   const gradesOn = (iso: string) => grades.filter((g) => g.date === iso)
-  const entryOn = (iso: string) => st.praktikum.entries.find((e) => e.date === iso)
+  const entryOn = (iso: string) => prak.entries.find((e) => e.date === iso)
 
   const shift = (k: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + k, 1))
   const goToday = () => {

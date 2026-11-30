@@ -25,7 +25,7 @@
   --blob1: rgba(58, 84, 128, 0.22);
   --blob2: rgba(216, 196, 160, 0.05);
   --blob3: rgba(110, 124, 150, 0.08);
-  --serif: 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --serif: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --r-lg: 22px;
   --r-md: 16px;
 }
@@ -397,9 +397,9 @@ button.home-orb:active .sphere,
 .sch-title {
   margin: 0;
   font-family: var(--serif);
-  font-weight: 300;
-  font-size: clamp(1.9rem, 4.4vw, 2.7rem);
-  letter-spacing: -0.01em;
+  font-weight: 500;
+  font-size: clamp(1.75rem, 4vw, 2.4rem);
+  letter-spacing: -0.025em;
   line-height: 1.1;
   color: var(--text);
 }
@@ -486,9 +486,9 @@ button.home-orb:active .sphere,
 .sch-avg-num {
   font-family: var(--serif);
   font-weight: 300;
-  font-size: clamp(3.6rem, 10vw, 5.6rem);
+  font-size: clamp(3.4rem, 9.5vw, 5.2rem);
   line-height: 0.9;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.05em;
   font-variant-numeric: lining-nums tabular-nums;
 }
 .sch-avg-label {
@@ -535,8 +535,9 @@ button.home-orb:active .sphere,
 }
 .sch-card-head h2 {
   font-family: var(--serif);
-  font-weight: 400;
-  font-size: 1.45rem;
+  font-weight: 600;
+  font-size: 1.25rem;
+  letter-spacing: -0.015em;
 }
 .sch-card-head p {
   margin: 6px 0 0;
@@ -570,8 +571,9 @@ button.home-orb:active .sphere,
 }
 .sch-section-head h2 {
   font-family: var(--serif);
-  font-weight: 400;
-  font-size: 1.3rem;
+  font-weight: 600;
+  font-size: 1.08rem;
+  letter-spacing: -0.01em;
 }
 
 /* Fächer */
@@ -637,7 +639,8 @@ button.home-orb:active .sphere,
 .sch-subject-avg {
   font-family: var(--serif);
   font-weight: 300;
-  font-size: 1.7rem;
+  font-size: 1.6rem;
+  letter-spacing: -0.03em;
   font-variant-numeric: lining-nums tabular-nums;
 }
 .sch-subject-final {
@@ -709,8 +712,8 @@ button.home-orb:active .sphere,
   background: rgba(255, 255, 255, 0.035);
   border: 1px solid var(--line);
   font-family: var(--serif);
-  font-weight: 400;
-  font-size: 1.3rem;
+  font-weight: 500;
+  font-size: 1.05rem;
   font-variant-numeric: lining-nums tabular-nums;
 }
 .nf-gtext {
@@ -737,7 +740,7 @@ button.home-orb:active .sphere,
   display: none;
 }
 .nf-gtext em {
-  font-style: italic;
+  font-style: normal;
 }
 .nf-gdate {
   font-size: 0.82rem;
@@ -790,8 +793,8 @@ button.home-orb:active .sphere,
 }
 .nf-exam-date b {
   font-family: var(--serif);
-  font-weight: 400;
-  font-size: 1.3rem;
+  font-weight: 500;
+  font-size: 1.15rem;
   color: var(--sc);
 }
 .nf-exam-date span {
@@ -848,9 +851,9 @@ button.home-orb:active .sphere,
 .sch-fach-title {
   margin-top: 8px;
   font-family: var(--serif);
-  font-weight: 300;
-  font-size: clamp(2.2rem, 6vw, 3.2rem);
-  letter-spacing: -0.015em;
+  font-weight: 500;
+  font-size: clamp(2rem, 5.4vw, 2.8rem);
+  letter-spacing: -0.03em;
 }
 .sch-fach-nums {
   display: flex;
@@ -866,6 +869,7 @@ button.home-orb:active .sphere,
 .sch-final-num {
   font-family: var(--serif);
   font-weight: 300;
+  letter-spacing: -0.04em;
   font-size: clamp(2.4rem, 6vw, 3.2rem);
   line-height: 0.9;
 }
@@ -913,7 +917,8 @@ button.home-orb:active .sphere,
 .sch-kind-avg {
   font-family: var(--serif);
   font-weight: 300;
-  font-size: 1.6rem;
+  font-size: 1.5rem;
+  letter-spacing: -0.03em;
   font-variant-numeric: lining-nums tabular-nums;
 }
 .sch-kind-n {
@@ -990,7 +995,7 @@ button.home-orb:active .sphere,
 }
 .sch-day-n {
   font-family: var(--serif);
-  font-size: 1.05rem;
+  font-size: 0.92rem;
   font-weight: 400;
   font-variant-numeric: lining-nums;
   width: 30px;
@@ -1137,7 +1142,8 @@ button.home-orb:active .sphere,
 .sch-stat-num {
   font-family: var(--serif);
   font-weight: 300;
-  font-size: 2.1rem;
+  font-size: 2rem;
+  letter-spacing: -0.04em;
   line-height: 1;
   font-variant-numeric: lining-nums tabular-nums;
 }
@@ -1247,8 +1253,8 @@ button.home-orb:active .sphere,
 }
 .sch-entry-date b {
   font-family: var(--serif);
-  font-weight: 400;
-  font-size: 1.35rem;
+  font-weight: 500;
+  font-size: 1.15rem;
 }
 .sch-entry-date span {
   font-size: 0.66rem;
@@ -1412,7 +1418,8 @@ textarea.nf-input {
 }
 .nf-input-lg {
   font-family: var(--serif);
-  font-size: 1.6rem;
+  font-weight: 300;
+  font-size: 1.5rem;
   min-height: 60px;
 }
 select.nf-input option {
@@ -1529,8 +1536,8 @@ select.nf-input option {
   background: rgba(255, 255, 255, 0.025);
   color: var(--gc);
   font-family: var(--serif);
-  font-weight: 400;
-  font-size: 1.2rem;
+  font-weight: 500;
+  font-size: 1rem;
   font-variant-numeric: lining-nums;
   cursor: pointer;
   transition: background 0.15s, transform 0.1s, border-color 0.15s;
@@ -1584,8 +1591,8 @@ select.nf-input option {
 }
 .nf-preview b {
   font-family: var(--serif);
-  font-weight: 400;
-  font-size: 1.35rem;
+  font-weight: 500;
+  font-size: 1.15rem;
   font-variant-numeric: lining-nums tabular-nums;
 }
 .nf-pill {
@@ -1652,7 +1659,8 @@ select.nf-input option {
   background: rgba(255, 255, 255, 0.03);
   color: var(--gc);
   font-family: var(--serif);
-  font-size: 1.05rem;
+  font-weight: 500;
+  font-size: 0.95rem;
   cursor: pointer;
 }
 .nf-token small {
@@ -1680,8 +1688,8 @@ select.nf-input option {
 }
 .nf-key-row b {
   font-family: var(--serif);
-  font-weight: 400;
-  font-size: 1.05rem;
+  font-weight: 500;
+  font-size: 0.95rem;
 }
 .nf-key.two .nf-key-row {
   grid-template-columns: 64px 1fr;
@@ -1705,8 +1713,8 @@ select.nf-input option {
 }
 .nf-tr b {
   font-family: var(--serif);
-  font-weight: 400;
-  font-size: 1.05rem;
+  font-weight: 500;
+  font-size: 0.95rem;
 }
 .nf-th {
   font-size: 0.68rem;
@@ -1742,9 +1750,8 @@ select.nf-input option {
 }
 .nf-hbar b {
   text-align: right;
-  font-family: var(--serif);
-  font-weight: 400;
-  font-size: 1.05rem;
+  font-weight: 500;
+  font-size: 0.95rem;
 }
 .nf-hbar-name {
   white-space: nowrap;
@@ -1854,8 +1861,9 @@ select.nf-input option {
 }
 .sheet-head h2 {
   font-family: var(--serif);
-  font-weight: 400;
-  font-size: 1.5rem;
+  font-weight: 600;
+  font-size: 1.25rem;
+  letter-spacing: -0.015em;
 }
 .sheet-x {
   display: grid;
@@ -1964,7 +1972,7 @@ select.nf-input option {
   .sch-day-n {
     width: 28px;
     height: 28px;
-    font-size: 0.98rem;
+    font-size: 0.88rem;
   }
   .sch-day.prak::after {
     left: 6px;
@@ -2069,5 +2077,309 @@ select.nf-input option {
   .sheet-layer,
   .mode-pulse {
     animation: none !important;
+  }
+}
+
+/* ---------- Praktikumsphasen ---------- */
+
+.sch-phases {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.sch-phase {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 18px 16px;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.012));
+  color: var(--text);
+  transition: border-color 0.2s, background 0.2s, transform 0.15s;
+}
+.sch-phase:hover {
+  border-color: var(--line-strong);
+  background: rgba(255, 255, 255, 0.045);
+}
+.sch-phase:active {
+  transform: scale(0.99);
+}
+.sch-phase.now {
+  border-color: rgba(216, 196, 160, 0.4);
+}
+.sch-phase > svg {
+  color: var(--muted);
+  margin-top: 10px;
+  flex-shrink: 0;
+}
+.sch-phase-nr {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  font-size: 1.05rem;
+  font-weight: 500;
+  color: var(--accent);
+}
+.sch-phase-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+.sch-phase-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sch-phase-top strong {
+  font-weight: 600;
+  font-size: 1.02rem;
+}
+.sch-phase-range {
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+.sch-phase-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.sch-phase-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.sch-phase-meta .ok {
+  color: #a8c3a0;
+}
+.sch-phase-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: -12px;
+}
+.sch-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 500;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.sch-status.st-fertig {
+  color: #a8c3a0;
+  border-color: rgba(168, 195, 160, 0.35);
+}
+.sch-status.st-laeuft {
+  color: var(--accent);
+  border-color: rgba(216, 196, 160, 0.45);
+  background: rgba(216, 196, 160, 0.08);
+}
+.sch-stat-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 16px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+.sch-stat-btn:hover .sch-num-label {
+  color: var(--accent);
+}
+.sch-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 30px 20px;
+  border-radius: var(--r-lg);
+  border: 1px dashed rgba(216, 196, 160, 0.35);
+  background: rgba(216, 196, 160, 0.04);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  text-align: center;
+  transition: background 0.2s, border-color 0.2s;
+}
+.sch-drop:hover,
+.dragging .sch-drop {
+  background: rgba(216, 196, 160, 0.09);
+  border-color: rgba(216, 196, 160, 0.6);
+}
+.sch-drop svg {
+  color: var(--accent);
+}
+.sch-drop strong {
+  font-weight: 600;
+}
+.sch-drop span {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.sch-files {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+.sch-file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 8px 8px 10px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.025);
+}
+.sch-file-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sch-file-ico {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: rgba(216, 196, 160, 0.1);
+  border: 1px solid rgba(216, 196, 160, 0.25);
+  color: var(--accent);
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+.sch-file-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sch-file-text strong {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sch-file-text span {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.sch-photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+}
+.sch-photo,
+.sch-photo-add {
+  aspect-ratio: 1;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  padding: 0;
+  cursor: pointer;
+}
+.sch-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.sch-photo:hover img {
+  transform: scale(1.04);
+}
+.sch-photo-add {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  border-style: dashed;
+}
+.sch-photo-add:hover {
+  color: var(--accent);
+  border-color: var(--line-strong);
+}
+.sch-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+  background: rgba(5, 8, 14, 0.92);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: mode-fade 0.22s ease both;
+}
+.sch-viewer img {
+  max-width: 100%;
+  max-height: calc(100% - 90px);
+  object-fit: contain;
+  border-radius: 12px;
+}
+.sch-viewer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: min(100%, 720px);
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+.sch-viewer-bar > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 860px) {
+  .sch-phases {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 760px) {
+  .sch-photos {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .sch-phase-head {
+    margin-top: -8px;
   }
 }

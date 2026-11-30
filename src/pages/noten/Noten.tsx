@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Icon } from '../../components/Icon'
 import { Sphere } from '../../components/Sphere'
 import { openModes } from '../../components/ModeMenu'
-import type { Exam, Grade, PraktikumBlock, PraktikumEntry, PraktikumGrade, Subject, System } from '../../lib/noten'
+import type { Exam, Grade, PraktikumEntry, PraktikumPhase, Subject, System } from '../../lib/noten'
 import {
   SCHOOL_TYPES,
   SUBJECT_COLORS,
@@ -18,6 +18,7 @@ import {
   newGrade,
   noten,
   praktikumDays,
+  praktikumFor,
   schoolLine,
   tone,
   useNoten,
@@ -25,7 +26,7 @@ import {
 } from '../../lib/noten'
 import { nhref } from '../../lib/router'
 import { todayStr } from '../../lib/util'
-import { BlockSheet, EntrySheet, ExamSheet, GradeSheet, PGradeSheet, Seg, SubjectSheet, newExam } from './Sheets'
+import { EntrySheet, ExamSheet, GradeSheet, PhaseGradeSheet, PhaseSheet, Seg, SubjectSheet, newExam } from './Sheets'
 import { Kalender } from './Kalender'
 import { PraktikumPage } from './Praktikum'
 import { Rechner, Statistik, Mehr } from './NotenExtra'
@@ -44,9 +45,9 @@ export type Open =
   | { kind: 'grade'; grade: Grade; examId?: string }
   | { kind: 'subject'; subject: Subject }
   | { kind: 'exam'; exam: Exam }
-  | { kind: 'block'; block: PraktikumBlock }
+  | { kind: 'phase'; phase: PraktikumPhase }
   | { kind: 'entry'; entry: PraktikumEntry }
-  | { kind: 'pgrade'; grade: PraktikumGrade }
+  | { kind: 'phasegrade'; phase: PraktikumPhase }
   | null
 
 export function Sheets({ open, setOpen, onSubjectDeleted }: { open: Open; setOpen: (o: Open) => void; onSubjectDeleted?: () => void }) {
@@ -59,19 +60,19 @@ export function Sheets({ open, setOpen, onSubjectDeleted }: { open: Open; setOpe
       return <SubjectSheet initial={open.subject} onClose={close} onDeleted={onSubjectDeleted} />
     case 'exam':
       return <ExamSheet initial={open.exam} onClose={close} />
-    case 'block':
-      return <BlockSheet initial={open.block} onClose={close} />
+    case 'phase':
+      return <PhaseSheet initial={open.phase} onClose={close} />
     case 'entry':
       return <EntrySheet initial={open.entry} onClose={close} />
-    case 'pgrade':
-      return <PGradeSheet initial={open.grade} onClose={close} />
+    case 'phasegrade':
+      return <PhaseGradeSheet phase={open.phase} onClose={close} />
   }
 }
 
 export default function Noten({ view, id }: { view?: string; id?: string }) {
   if (view === 'fach' && id) return <Fach id={id} />
   if (view === 'termine') return <Kalender />
-  if (view === 'praktikum') return <PraktikumPage />
+  if (view === 'praktikum') return <PraktikumPage phaseId={id} />
   if (view === 'rechner') return <Rechner />
   if (view === 'statistik') return <Statistik />
   if (view === 'einstellungen') return <Mehr />
@@ -146,7 +147,7 @@ function Overview() {
   const subOf = (id: string) => subs.find((x) => x.sub.id === id)!.sub
   const soon = st.exams.filter((e) => subIds.has(e.subjectId) && !e.gradeId && daysUntil(e.date) >= -14 && daysUntil(e.date) <= 21).sort((a, b) => a.date.localeCompare(b.date))
   const recent = st.grades.filter((g) => subIds.has(g.subjectId)).sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)).slice(0, 5)
-  const pDays = praktikumDays(st.praktikum)
+  const pDays = praktikumDays(praktikumFor(st))
   const praktikumToday = pDays.has(todayStr())
   const graded = subs.filter((x) => x.calc.final != null).length
   const school = schoolLine(st.school)

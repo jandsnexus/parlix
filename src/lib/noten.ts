@@ -60,13 +60,29 @@ export interface School {
   klasse: string
 }
 
-export interface PraktikumBlock {
+export interface FileMeta {
   id: string
+  name: string
+  type: string
+  size: number
+  added: string
+  /** bericht = Praktikumsbericht, foto, datei */
+  kind: 'bericht' | 'foto' | 'datei'
+}
+
+export interface PraktikumPhase {
+  id: string
+  nr: number
   title: string
   start: string
   end: string
   /** Wochentage 1 = Mo … 7 = So */
   days: number[]
+  /** von Hand als abgeschlossen markiert */
+  done: boolean
+  grade: number | null
+  note: string
+  files: FileMeta[]
 }
 
 export interface PraktikumEntry {
@@ -77,23 +93,16 @@ export interface PraktikumEntry {
   text: string
 }
 
-export interface PraktikumGrade {
-  id: string
-  date: string
-  title: string
-  value: number
-}
-
 export interface Praktikum {
+  periodId: string
   company: string
   department: string
   town: string
   contact: string
   phone: string
   email: string
-  blocks: PraktikumBlock[]
+  phases: PraktikumPhase[]
   entries: PraktikumEntry[]
-  grades: PraktikumGrade[]
 }
 
 export interface NotenSettings {
@@ -105,14 +114,15 @@ export interface NotenSettings {
 }
 
 export interface NotenState {
-  v: 2
+  v: 3
   school: School
   periods: Period[]
   activePeriod: string
   subjects: Subject[]
   grades: Grade[]
   exams: Exam[]
-  praktikum: Praktikum
+  /** ein Praktikum je Halbjahr */
+  praktika: Praktikum[]
   settings: NotenSettings
 }
 
@@ -306,9 +316,11 @@ export interface PeriodCalc {
   praktikum: number | null
 }
 
-export function praktikumAvg(st: NotenState): number | null {
-  const g = st.praktikum.grades
-  return g.length ? g.reduce((s, x) => s + x.value, 0) / g.length : null
+export function praktikumAvg(st: NotenState, periodId = st.activePeriod): number | null {
+  const g = praktikumFor(st, periodId)
+    .phases.map((p) => p.grade)
+    .filter((v): v is number => v != null)
+  return g.length ? g.reduce((s, x) => s + x, 0) / g.length : null
 }
 
 export function calcPeriod(st: NotenState, periodId = st.activePeriod): PeriodCalc {
@@ -317,13 +329,13 @@ export function calcPeriod(st: NotenState, periodId = st.activePeriod): PeriodCa
   const subjects = subs.map((sub) => ({ sub, calc: calcSubject(sub, gradesOf(st, sub.id), st.settings, period.system) }))
   const finals = subjects.map((x) => x.calc.final).filter((v): v is number => v != null)
   const exacts = subjects.map((x) => (x.calc.fixed ? x.calc.final : x.calc.avg)).filter((v): v is number => v != null)
-  const pr = periodId === st.activePeriod && st.settings.praktikumInOverall ? praktikumAvg(st) : null
+  const pr = st.settings.praktikumInOverall ? praktikumAvg(st, period.id) : null
   if (pr != null) {
     finals.push(roundFinal(pr, period.system, st.settings.half))
     exacts.push(pr)
   }
   const mean = (a: number[]) => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : null)
-  return { period, subjects, overall: mean(finals), exact: mean(exacts), count: subjects.reduce((s, x) => s + x.calc.count, 0), praktikum: praktikumAvg(st) }
+  return { period, subjects, overall: mean(finals), exact: mean(exacts), count: subjects.reduce((s, x) => s + x.calc.count, 0), praktikum: praktikumAvg(st, period.id) }
 }
 
 /** Verlauf des genauen Gesamtschnitts nach jeder neuen Note */
@@ -347,8 +359,8 @@ export function parseDate(d: string): Date {
 }
 export const isoWeekday = (d: Date) => ((d.getDay() + 6) % 7) + 1
 
-/** Alle Praktikumstage eines Zeitraums */
-export function blockDays(b: PraktikumBlock): string[] {
+/** Alle Praktikumstage einer Phase */
+export function blockDays(b: { start: string; end: string; days: number[] }): string[] {
   const out: string[] = []
   if (!b.start || !b.end || b.end < b.start) return out
   const d = parseDate(b.start)
@@ -363,8 +375,40 @@ export function blockDays(b: PraktikumBlock): string[] {
 
 export function praktikumDays(p: Praktikum): Set<string> {
   const s = new Set<string>()
-  for (const b of p.blocks) for (const d of blockDays(b)) s.add(d)
+  for (const b of p.phases) for (const d of blockDays(b)) s.add(d)
   return s
+}
+
+const newPhase = (periodId: string, nr: number): PraktikumPhase => ({ id: `ph${nr}-${periodId}`, nr, title: '', start: '', end: '', days: [1, 2, 3, 4, 5], done: false, grade: null, note: '', files: [] })
+
+export function defaultPraktikum(periodId: string): Praktikum {
+  return { periodId, company: '', department: '', town: '', contact: '', phone: '', email: '', phases: [1, 2, 3].map((n) => newPhase(periodId, n)), entries: [] }
+}
+
+/** Praktikum eines Halbjahrs (wird erst beim Speichern angelegt) */
+export function praktikumFor(st: NotenState, periodId = st.activePeriod): Praktikum {
+  return st.praktika.find((p) => p.periodId === periodId) ?? defaultPraktikum(periodId)
+}
+
+export type PhaseStatus = 'fertig' | 'läuft' | 'geplant' | 'offen'
+export function phaseStatus(ph: PraktikumPhase, today = todayStr()): PhaseStatus {
+  if (ph.done) return 'fertig'
+  if (ph.start && ph.end) {
+    if (ph.end < today) return 'fertig'
+    if (ph.start <= today) return 'läuft'
+    return 'geplant'
+  }
+  return 'offen'
+}
+export const STATUS_LABEL: Record<PhaseStatus, string> = { fertig: 'Abgeschlossen', läuft: 'Läuft gerade', geplant: 'Geplant', offen: 'Noch offen' }
+
+export function phaseName(ph: PraktikumPhase): string {
+  return ph.title.trim() || `${ph.nr}. Phase`
+}
+
+/** Phase, zu der ein Datum gehört */
+export function phaseOfDate(p: Praktikum, date: string): PraktikumPhase | undefined {
+  return p.phases.find((ph) => ph.start && ph.end && ph.start <= date && date <= ph.end)
 }
 
 /* ---------------- Speicher ---------------- */
@@ -381,19 +425,17 @@ export function halfName(d = new Date()): string {
   return `${m >= 7 || m === 0 ? '1' : '2'}. Halbjahr ${schoolYear(d)}`
 }
 
-const emptyPraktikum = (): Praktikum => ({ company: '', department: '', town: '', contact: '', phone: '', email: '', blocks: [], entries: [], grades: [] })
-
 function fresh(): NotenState {
   const p: Period = { id: uid('p'), name: halfName(), system: 'noten', created: Date.now() }
   return {
-    v: 2,
+    v: 3,
     school: { name: '', type: '', town: '', klasse: '' },
     periods: [p],
     activePeriod: p.id,
     subjects: [],
     grades: [],
     exams: [],
-    praktikum: emptyPraktikum(),
+    praktika: [],
     settings: { tendency: 0.25, half: 'worse', weights: { ...DEFAULT_WEIGHTS }, praktikumInOverall: false },
   }
 }
@@ -416,11 +458,12 @@ function migrate(raw: unknown): NotenState | null {
   const periods = s.periods as Period[]
   const settings = (s.settings ?? {}) as Partial<NotenSettings>
   const list = (k: string) => (Array.isArray(s[k]) ? (s[k] as Loose[]) : [])
+  const active = periods.some((p) => p.id === s.activePeriod) ? (s.activePeriod as string) : periods[0].id
   return {
-    v: 2,
+    v: 3,
     school: { ...d.school, ...((s.school ?? {}) as Partial<School>) },
     periods,
-    activePeriod: periods.some((p) => p.id === s.activePeriod) ? (s.activePeriod as string) : periods[0].id,
+    activePeriod: active,
     subjects: list('subjects').map((x) => ({
       id: String(x.id),
       periodId: String(x.periodId),
@@ -436,7 +479,7 @@ function migrate(raw: unknown): NotenState | null {
       const k = String(e.kind ?? '')
       return { id: String(e.id), subjectId: String(e.subjectId), date: String(e.date), kind: (EXAM_KINDS as readonly string[]).includes(k) ? k : mapKind(k), title: String(e.title ?? ''), gradeId: e.gradeId ? String(e.gradeId) : null }
     }),
-    praktikum: { ...emptyPraktikum(), ...((s.praktikum ?? {}) as Partial<Praktikum>) },
+    praktika: Array.isArray(s.praktika) ? (s.praktika as Praktikum[]).map((p) => ({ ...defaultPraktikum(p.periodId), ...p })) : migratePraktikum(s.praktikum as Loose | undefined, active),
     settings: {
       tendency: settings.tendency ?? 0.25,
       half: settings.half ?? 'worse',
@@ -444,6 +487,23 @@ function migrate(raw: unknown): NotenState | null {
       praktikumInOverall: settings.praktikumInOverall ?? false,
     },
   }
+}
+
+/** Altes einzelnes Praktikum (Zeiträume + Bewertungen) in Phasen umwandeln */
+function migratePraktikum(old: Loose | undefined, periodId: string): Praktikum[] {
+  if (!old) return []
+  const p = defaultPraktikum(periodId)
+  const blocks = Array.isArray(old.blocks) ? (old.blocks as Loose[]) : []
+  const grades = Array.isArray(old.grades) ? (old.grades as Loose[]) : []
+  p.phases = p.phases.map((ph, i) => {
+    const b = blocks[i]
+    const g = grades[i]
+    return { ...ph, title: b ? String(b.title ?? '') : '', start: b ? String(b.start ?? '') : '', end: b ? String(b.end ?? '') : '', days: b && Array.isArray(b.days) ? (b.days as number[]) : ph.days, grade: g ? Number(g.value) : null }
+  })
+  for (const k of ['company', 'department', 'town', 'contact', 'phone', 'email'] as const) p[k] = String(old[k] ?? '')
+  p.entries = Array.isArray(old.entries) ? (old.entries as unknown as PraktikumEntry[]) : []
+  const used = p.company || p.entries.length || blocks.length || grades.length
+  return used ? [p] : []
 }
 
 function load(): NotenState {
@@ -546,6 +606,7 @@ export const noten = {
   },
   removePeriod(id: string) {
     if (state.periods.length <= 1) return
+    const prak = state.praktika.filter((p) => p.periodId !== id)
     const subIds = new Set(state.subjects.filter((s) => s.periodId === id).map((s) => s.id))
     const periods = state.periods.filter((p) => p.id !== id)
     set({
@@ -555,38 +616,32 @@ export const noten = {
       subjects: state.subjects.filter((s) => !subIds.has(s.id)),
       grades: state.grades.filter((g) => !subIds.has(g.subjectId)),
       exams: state.exams.filter((e) => !subIds.has(e.subjectId)),
+      praktika: prak,
     })
   },
   setSettings(p: Partial<NotenSettings>) {
     set({ ...state, settings: { ...state.settings, ...p } })
   },
-  setPraktikum(p: Partial<Praktikum>) {
-    set({ ...state, praktikum: { ...state.praktikum, ...p } })
+  /** Praktikum des aktiven Halbjahrs ändern */
+  setPraktikum(p: Partial<Praktikum>, periodId = state.activePeriod) {
+    const cur = praktikumFor(state, periodId)
+    const next = { ...cur, ...p, periodId }
+    const has = state.praktika.some((x) => x.periodId === periodId)
+    set({ ...state, praktika: has ? state.praktika.map((x) => (x.periodId === periodId ? next : x)) : [...state.praktika, next] })
   },
-  saveBlock(b: PraktikumBlock) {
-    const list = state.praktikum.blocks
-    const blocks = list.some((x) => x.id === b.id) ? list.map((x) => (x.id === b.id ? b : x)) : [...list, b]
-    noten.setPraktikum({ blocks: [...blocks].sort((a, c) => a.start.localeCompare(c.start)) })
+  savePhase(ph: PraktikumPhase, periodId = state.activePeriod) {
+    const cur = praktikumFor(state, periodId)
+    noten.setPraktikum({ phases: cur.phases.map((x) => (x.id === ph.id ? ph : x)) }, periodId)
   },
-  removeBlock(id: string) {
-    noten.setPraktikum({ blocks: state.praktikum.blocks.filter((b) => b.id !== id) })
+  saveEntry(e: PraktikumEntry, periodId = state.activePeriod) {
+    const list = praktikumFor(state, periodId).entries
+    noten.setPraktikum({ entries: list.some((x) => x.id === e.id) ? list.map((x) => (x.id === e.id ? e : x)) : [...list, e] }, periodId)
   },
-  saveEntry(e: PraktikumEntry) {
-    const list = state.praktikum.entries
-    noten.setPraktikum({ entries: list.some((x) => x.id === e.id) ? list.map((x) => (x.id === e.id ? e : x)) : [...list, e] })
+  removeEntry(id: string, periodId = state.activePeriod) {
+    noten.setPraktikum({ entries: praktikumFor(state, periodId).entries.filter((e) => e.id !== id) }, periodId)
   },
-  removeEntry(id: string) {
-    noten.setPraktikum({ entries: state.praktikum.entries.filter((e) => e.id !== id) })
-  },
-  savePGrade(g: PraktikumGrade) {
-    const list = state.praktikum.grades
-    noten.setPraktikum({ grades: list.some((x) => x.id === g.id) ? list.map((x) => (x.id === g.id ? g : x)) : [...list, g] })
-  },
-  removePGrade(id: string) {
-    noten.setPraktikum({ grades: state.praktikum.grades.filter((g) => g.id !== id) })
-  },
-  exportJson(): string {
-    return JSON.stringify({ app: 'parlix-schule', exported: new Date().toISOString(), data: state }, null, 2)
+  exportJson(files?: Record<string, string>): string {
+    return JSON.stringify({ app: 'parlix-schule', exported: new Date().toISOString(), data: state, files: files ?? {} })
   },
   importJson(text: string): boolean {
     try {

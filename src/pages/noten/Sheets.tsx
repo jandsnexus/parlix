@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Icon } from '../../components/Icon'
-import type { Exam, Grade, Kind, PraktikumBlock, PraktikumEntry, PraktikumGrade, Subject, System } from '../../lib/noten'
-import { EXAM_KINDS, KINDS, SUBJECT_COLORS, SUBJECT_PRESETS, avgText, calcSubject, finalText, gradesOf, noten, options, tone, useNoten } from '../../lib/noten'
+import type { Exam, Grade, Kind, PraktikumEntry, PraktikumPhase, Subject, System } from '../../lib/noten'
+import { EXAM_KINDS, KINDS, SUBJECT_COLORS, SUBJECT_PRESETS, avgText, calcSubject, finalText, gradesOf, noten, options, phaseName, praktikumFor, tone, useNoten } from '../../lib/noten'
 import { todayStr, uid } from '../../lib/util'
 
 /* ---------------- Grundgerüst: Bottom-Sheet / Dialog ---------------- */
@@ -367,45 +367,33 @@ export function ExamSheet({ initial, onClose }: { initial: Exam; onClose: () => 
 
 const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
 
-export function BlockSheet({ initial, onClose }: { initial: PraktikumBlock; onClose: () => void }) {
-  const st = useNoten()
+export function PhaseSheet({ initial, onClose }: { initial: PraktikumPhase; onClose: () => void }) {
   const [b, setB] = useState(initial)
-  const isEdit = st.praktikum.blocks.some((x) => x.id === b.id)
-  const valid = Boolean(b.start && b.end && b.end >= b.start && b.days.length > 0)
+  const valid = (!b.start && !b.end) || Boolean(b.start && b.end && b.end >= b.start && b.days.length > 0)
   return (
     <Sheet
-      title={isEdit ? 'Zeitraum bearbeiten' : 'Praktikumszeitraum'}
+      title={`${phaseName(initial)} bearbeiten`}
       onClose={onClose}
       footer={
-        <>
-          {isEdit && (
-            <DeleteButton
-              onDelete={() => {
-                noten.removeBlock(b.id)
-                onClose()
-              }}
-            />
-          )}
-          <button
-            type="button"
-            className="btn btn-primary grow"
-            disabled={!valid}
-            onClick={() => {
-              noten.saveBlock({ ...b, title: b.title.trim() })
-              onClose()
-            }}
-          >
-            Speichern
-          </button>
-        </>
+        <button
+          type="button"
+          className="btn btn-primary grow"
+          disabled={!valid}
+          onClick={() => {
+            noten.savePhase({ ...b, title: b.title.trim() })
+            onClose()
+          }}
+        >
+          Speichern
+        </button>
       }
     >
-      <Field label="Bezeichnung">
-        <input className="nf-input" value={b.title} placeholder="z. B. Block 1" onChange={(e) => setB({ ...b, title: e.target.value })} />
+      <Field label="Bezeichnung" hint={`Leer lassen für „${b.nr}. Phase“.`}>
+        <input className="nf-input" value={b.title} placeholder={`${b.nr}. Phase`} onChange={(e) => setB({ ...b, title: e.target.value })} />
       </Field>
       <div className="nf-row2">
         <Field label="Von">
-          <input className="nf-input" type="date" value={b.start} onChange={(e) => setB({ ...b, start: e.target.value })} />
+          <input className="nf-input" type="date" value={b.start} onChange={(e) => setB({ ...b, start: e.target.value, end: b.end && b.end < e.target.value ? e.target.value : b.end })} />
         </Field>
         <Field label="Bis">
           <input className="nf-input" type="date" value={b.end} min={b.start} onChange={(e) => setB({ ...b, end: e.target.value })} />
@@ -424,6 +412,10 @@ export function BlockSheet({ initial, onClose }: { initial: PraktikumBlock; onCl
           })}
         </div>
       </Field>
+      <label className="sch-toggle">
+        <span>Phase ist abgeschlossen</span>
+        <input type="checkbox" checked={b.done} onChange={(e) => setB({ ...b, done: e.target.checked })} />
+      </label>
     </Sheet>
   )
 }
@@ -431,7 +423,7 @@ export function BlockSheet({ initial, onClose }: { initial: PraktikumBlock; onCl
 export function EntrySheet({ initial, onClose }: { initial: PraktikumEntry; onClose: () => void }) {
   const st = useNoten()
   const [e, setE] = useState(initial)
-  const isEdit = st.praktikum.entries.some((x) => x.id === e.id)
+  const isEdit = praktikumFor(st).entries.some((x) => x.id === e.id)
   return (
     <Sheet
       title={isEdit ? 'Eintrag bearbeiten' : 'Praktikumstag'}
@@ -494,21 +486,21 @@ export function EntrySheet({ initial, onClose }: { initial: PraktikumEntry; onCl
   )
 }
 
-export function PGradeSheet({ initial, onClose }: { initial: PraktikumGrade; onClose: () => void }) {
+export function PhaseGradeSheet({ phase, onClose }: { phase: PraktikumPhase; onClose: () => void }) {
   const st = useNoten()
   const period = st.periods.find((p) => p.id === st.activePeriod)!
-  const [g, setG] = useState(initial)
-  const isEdit = st.praktikum.grades.some((x) => x.id === g.id)
+  const [v, setV] = useState(phase.grade ?? NaN)
   return (
     <Sheet
-      title={isEdit ? 'Bewertung bearbeiten' : 'Praktikumsbewertung'}
+      title={`Bewertung · ${phaseName(phase)}`}
       onClose={onClose}
       footer={
         <>
-          {isEdit && (
+          {phase.grade != null && (
             <DeleteButton
+              label="Entfernen"
               onDelete={() => {
-                noten.removePGrade(g.id)
+                noten.savePhase({ ...phase, grade: null })
                 onClose()
               }}
             />
@@ -516,9 +508,9 @@ export function PGradeSheet({ initial, onClose }: { initial: PraktikumGrade; onC
           <button
             type="button"
             className="btn btn-primary grow"
-            disabled={!Number.isFinite(g.value)}
+            disabled={!Number.isFinite(v)}
             onClick={() => {
-              noten.savePGrade({ ...g, title: g.title.trim() || 'Bewertung' })
+              noten.savePhase({ ...phase, grade: v })
               onClose()
             }}
           >
@@ -528,16 +520,10 @@ export function PGradeSheet({ initial, onClose }: { initial: PraktikumGrade; onC
       }
     >
       <Field label="Note">
-        <GradePicker system={period.system} t={st.settings.tendency} value={g.value} onChange={(value) => setG({ ...g, value })} />
+        <GradePicker system={period.system} t={st.settings.tendency} value={v} onChange={setV} />
       </Field>
-      <div className="nf-row2">
-        <Field label="Bezeichnung">
-          <input className="nf-input" value={g.title} placeholder="z. B. Zwischenbeurteilung" onChange={(e) => setG({ ...g, title: e.target.value })} />
-        </Field>
-        <Field label="Datum">
-          <input className="nf-input" type="date" value={g.date} onChange={(e) => setG({ ...g, date: e.target.value || todayStr() })} />
-        </Field>
-      </div>
     </Sheet>
   )
 }
+
+

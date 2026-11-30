@@ -27,6 +27,7 @@ import {
 } from '../../lib/noten'
 import { nhref } from '../../lib/router'
 import { GradePicker, Seg } from './Sheets'
+import { blobToDataUrl, clearBlobs, dataUrlToBlob, getBlob, putBlob } from '../../lib/files'
 import { SchoolCard } from './Noten'
 
 function Head({ eyebrow, title }: { eyebrow: string; title: string }) {
@@ -489,8 +490,16 @@ export function Mehr() {
 
   const setWeight = (k: Kind, v: number) => noten.setSettings({ weights: { ...w, [k]: Math.max(0.5, Math.min(5, v)) } })
 
-  const exportFile = () => {
-    const blob = new Blob([noten.exportJson()], { type: 'application/json' })
+  const exportFile = async () => {
+    setMsg('Sicherung wird erstellt …')
+    const files: Record<string, string> = {}
+    for (const pr of st.praktika)
+      for (const ph of pr.phases)
+        for (const f of ph.files) {
+          const b = await getBlob(f.id).catch(() => undefined)
+          if (b) files[f.id] = await blobToDataUrl(b)
+        }
+    const blob = new Blob([noten.exportJson(files)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
@@ -498,8 +507,21 @@ export function Mehr() {
     document.body.appendChild(a)
     a.click()
     a.remove()
-    window.setTimeout(() => URL.revokeObjectURL(url), 2000)
-    setMsg('Sicherung wurde heruntergeladen.')
+    window.setTimeout(() => URL.revokeObjectURL(url), 5000)
+    setMsg(`Sicherung gespeichert${Object.keys(files).length ? ` – mit ${Object.keys(files).length} Dateien und Fotos` : ''}.`)
+  }
+
+  const importFile = async (f: File) => {
+    const text = await f.text()
+    let files: Record<string, string> = {}
+    try {
+      files = JSON.parse(text)?.files ?? {}
+    } catch {
+      /* wird unten gemeldet */
+    }
+    const ok = noten.importJson(text)
+    if (ok) for (const [id, u] of Object.entries(files)) await putBlob(id, await dataUrlToBlob(u)).catch(() => undefined)
+    setMsg(ok ? 'Sicherung geladen.' : 'Diese Datei ist keine gültige Parlix-Sicherung.')
   }
 
   return (
@@ -652,7 +674,7 @@ export function Mehr() {
           <h2>Daten</h2>
         </div>
         <div className="sch-card compact">
-          <p className="sch-hint">Alles bleibt nur auf diesem Gerät. Mit einer Sicherung nimmst du es auf ein anderes Gerät mit.</p>
+          <p className="sch-hint">Alles bleibt nur auf diesem Gerät. Die Sicherung enthält auch Praktikumsdateien und Fotos – damit nimmst du alles auf ein anderes Gerät mit.</p>
           <div className="sch-actions">
             <button type="button" className="btn btn-ghost" onClick={exportFile}>
               <Icon name="download" size={16} /> Sichern
@@ -668,8 +690,7 @@ export function Mehr() {
               onChange={async (e) => {
                 const f = e.target.files?.[0]
                 if (!f) return
-                const ok = noten.importJson(await f.text())
-                setMsg(ok ? 'Sicherung geladen.' : 'Diese Datei ist keine gültige Parlix-Sicherung.')
+                await importFile(f)
                 e.target.value = ''
               }}
             />
@@ -679,6 +700,7 @@ export function Mehr() {
                 className="btn btn-ghost nf-danger"
                 onClick={() => {
                   noten.reset()
+                  void clearBlobs().catch(() => undefined)
                   setConfirmReset(false)
                   setMsg('Alles gelöscht.')
                 }}
