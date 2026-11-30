@@ -26,6 +26,7 @@ import {
   word,
 } from '../../lib/noten'
 import { nhref } from '../../lib/router'
+import { isUnlocked } from '../../lib/lock'
 import { GradePicker, Seg } from './Sheets'
 import { blobToDataUrl, clearBlobs, dataUrlToBlob, getBlob, putBlob } from '../../lib/files'
 import { SchoolCard } from './Noten'
@@ -721,9 +722,11 @@ export function Mehr() {
         </div>
       </section>
 
-      <button type="button" className="btn btn-ghost sch-lock" onClick={() => window.dispatchEvent(new Event('parlix:lock'))}>
-        <Icon name="lock" size={16} /> App sperren
-      </button>
+      {isUnlocked() && (
+        <button type="button" className="btn btn-ghost sch-lock" onClick={() => window.dispatchEvent(new Event('parlix:lock'))}>
+          <Icon name="lock" size={16} /> Sprachen sperren
+        </button>
+      )}
     </div>
   )
 }

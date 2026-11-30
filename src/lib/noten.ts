@@ -66,8 +66,8 @@ export interface FileMeta {
   type: string
   size: number
   added: string
-  /** bericht = Praktikumsbericht, foto, datei */
-  kind: 'bericht' | 'foto' | 'datei'
+  /** deckblatt + seite = Praktikumsbericht als Fotos; bericht = alte Bericht-Datei; foto; datei */
+  kind: 'deckblatt' | 'seite' | 'bericht' | 'foto' | 'datei'
 }
 
 export interface PraktikumPhase {
@@ -101,6 +101,8 @@ export interface Praktikum {
   contact: string
   phone: string
   email: string
+  /** übliche Stunden pro Praktikumstag */
+  dailyHours: number
   phases: PraktikumPhase[]
   entries: PraktikumEntry[]
 }
@@ -382,7 +384,7 @@ export function praktikumDays(p: Praktikum): Set<string> {
 const newPhase = (periodId: string, nr: number): PraktikumPhase => ({ id: `ph${nr}-${periodId}`, nr, title: '', start: '', end: '', days: [1, 2, 3, 4, 5], done: false, grade: null, note: '', files: [] })
 
 export function defaultPraktikum(periodId: string): Praktikum {
-  return { periodId, company: '', department: '', town: '', contact: '', phone: '', email: '', phases: [1, 2, 3].map((n) => newPhase(periodId, n)), entries: [] }
+  return { periodId, company: '', department: '', town: '', contact: '', phone: '', email: '', dailyHours: 8, phases: [1, 2, 3].map((n) => newPhase(periodId, n)), entries: [] }
 }
 
 /** Praktikum eines Halbjahrs (wird erst beim Speichern angelegt) */
@@ -636,6 +638,13 @@ export const noten = {
   saveEntry(e: PraktikumEntry, periodId = state.activePeriod) {
     const list = praktikumFor(state, periodId).entries
     noten.setPraktikum({ entries: list.some((x) => x.id === e.id) ? list.map((x) => (x.id === e.id ? e : x)) : [...list, e] }, periodId)
+  },
+  /** mehrere Tage auf einmal setzen (z. B. alle vergangenen Tage mit Standardstunden füllen) */
+  saveEntries(list: PraktikumEntry[], periodId = state.activePeriod) {
+    const cur = praktikumFor(state, periodId).entries
+    const byId = new Map(cur.map((e) => [e.id, e]))
+    for (const e of list) byId.set(e.id, e)
+    noten.setPraktikum({ entries: [...byId.values()] }, periodId)
   },
   removeEntry(id: string, periodId = state.activePeriod) {
     noten.setPraktikum({ entries: praktikumFor(state, periodId).entries.filter((e) => e.id !== id) }, periodId)

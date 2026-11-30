@@ -3,6 +3,7 @@ import type React from 'react'
 import { Icon } from './Icon'
 import { avgText, calcPeriod, schoolLine, useNoten } from '../lib/noten'
 import { startMorph } from './Morph'
+import { isUnlocked } from '../lib/lock'
 import { href, nhref } from '../lib/router'
 
 interface Anchor {
@@ -70,6 +71,11 @@ export function ModeMenu({ area }: { area: 'lang' | 'noten' }) {
     e.preventDefault()
     const a = anchor
     setAnchor(null)
+    // Sprachen sind gesperrt: erst Code eingeben (die Sperre erscheint automatisch)
+    if (to === 'lang' && !isUnlocked()) {
+      window.location.hash = target
+      return
+    }
     startMorph({ x: a.x, y: a.y, r: a.vr, to, href: target })
   }
 
@@ -97,12 +103,18 @@ export function ModeMenu({ area }: { area: 'lang' | 'noten' }) {
         <p className="mode-eyebrow">Parlix · Bereich</p>
         <a className={`mode-tile mode-lang ${area === 'lang' ? 'is-current' : ''}`} href={href({})} onClick={(e) => go(e, 'lang', href({}))}>
           <span className="mode-ico">
-            <Icon name="globe" size={22} />
+            <Icon name={isUnlocked() ? 'globe' : 'lock'} size={22} />
           </span>
           <span className="mode-text">
             <strong>Sprachen</strong>
             <span className="mode-sub">
-              <i className="d-fusha" /> Fuṣḥā <i className="d-fr" /> Französisch <i className="d-darija" /> Darija
+              {isUnlocked() ? (
+                <>
+                  <i className="d-fusha" /> Fuṣḥā <i className="d-fr" /> Französisch <i className="d-darija" /> Darija
+                </>
+              ) : (
+                'Mit Zugangscode'
+              )}
             </span>
           </span>
           {area === 'lang' ? <span className="mode-here">aktiv</span> : <Icon name="next" size={18} />}
@@ -120,16 +132,20 @@ export function ModeMenu({ area }: { area: 'lang' | 'noten' }) {
           {area === 'noten' ? <span className="mode-here">aktiv</span> : <Icon name="next" size={18} />}
         </a>
         <div className="mode-foot">
-          <button
-            type="button"
-            className="mode-lock"
-            onClick={() => {
-              setAnchor(null)
-              window.dispatchEvent(new Event('parlix:lock'))
-            }}
-          >
-            <Icon name="lock" size={15} /> Sperren
-          </button>
+          {isUnlocked() ? (
+            <button
+              type="button"
+              className="mode-lock"
+              onClick={() => {
+                setAnchor(null)
+                window.dispatchEvent(new Event('parlix:lock'))
+              }}
+            >
+              <Icon name="lock" size={15} /> Sprachen sperren
+            </button>
+          ) : (
+            <span />
+          )}
           <button type="button" className="mode-close" onClick={close}>
             Schließen
           </button>

@@ -105,36 +105,49 @@ function Shell() {
   )
 }
 
-/** Nach so langer Zeit im Hintergrund (z. B. App gewechselt) wird wieder gesperrt */
+/** Nach so langer Zeit im Hintergrund (z. B. App gewechselt) werden die Sprachen wieder gesperrt */
 const RELOCK_AFTER_MS = 60_000
 
+// Parlix startet immer im Schulbereich. Die Sprachen sind versteckt und brauchen den Code.
+{
+  const h = window.location.hash
+  if (h === '' || h === '#' || h === '#/') history.replaceState(null, '', '#/noten')
+}
+
 export default function App() {
-  // Bei jedem Neuladen / Öffnen ist Parlix gesperrt. Entsperrt wird nur im Arbeitsspeicher.
-  const [gateKey, setGateKey] = useState(0)
-  const [gate, setGate] = useState(true)
-  const [showApp, setShowApp] = useState(false)
+  const route = useRoute()
+  // Freischaltung gilt nur im Arbeitsspeicher (nach Neuladen ist wieder der Code nötig)
+  const [unlocked, setUnlockedState] = useState(isUnlocked())
+  const [booted, setBooted] = useState(false)
+  const needGate = route.area === 'lang' && !unlocked
 
   useEffect(() => {
-    const lock = () => {
+    // erster Aufruf direkt auf eine Sprachseite: voller Ladebildschirm, danach kurzer
+    const t = window.setTimeout(() => setBooted(true), 50)
+    return () => window.clearTimeout(t)
+  }, [])
+
+  useEffect(() => {
+    const lock = (toSchool: boolean) => {
       setUnlocked(false)
-      setShowApp(false)
-      setGate(true)
-      setGateKey((k) => k + 1)
+      setUnlockedState(false)
+      if (toSchool && window.location.hash.startsWith('#/') && !window.location.hash.startsWith('#/noten')) window.location.hash = '#/noten'
     }
-    window.addEventListener('parlix:lock', lock)
+    const onLock = () => lock(true)
+    window.addEventListener('parlix:lock', onLock)
     let hiddenAt = 0
     const onVis = () => {
       if (document.hidden) hiddenAt = Date.now()
-      else if (hiddenAt && Date.now() - hiddenAt > RELOCK_AFTER_MS && isUnlocked()) lock()
+      else if (hiddenAt && Date.now() - hiddenAt > RELOCK_AFTER_MS && isUnlocked()) lock(false)
     }
     document.addEventListener('visibilitychange', onVis)
-    // iOS: Seite aus dem Zwischenspeicher wiederhergestellt → sperren
+    // iOS: Seite aus dem Zwischenspeicher wiederhergestellt → Sprachen sperren
     const onShow = (e: PageTransitionEvent) => {
-      if (e.persisted) lock()
+      if (e.persisted) lock(false)
     }
     window.addEventListener('pageshow', onShow)
     return () => {
-      window.removeEventListener('parlix:lock', lock)
+      window.removeEventListener('parlix:lock', onLock)
       document.removeEventListener('visibilitychange', onVis)
       window.removeEventListener('pageshow', onShow)
     }
@@ -142,9 +155,19 @@ export default function App() {
 
   return (
     <StoreProvider>
-      {showApp && <Shell />}
+      <Shell />
       <Morph />
-      {gate && <Gate key={gateKey} locked onReveal={() => setShowApp(true)} onDone={() => setGate(false)} />}
+      {needGate && (
+        <Gate
+          locked
+          quick={booted}
+          onReveal={() => undefined}
+          onDone={() => setUnlockedState(true)}
+          onCancel={() => {
+            window.location.hash = '#/noten'
+          }}
+        />
+      )}
     </StoreProvider>
   )
 }

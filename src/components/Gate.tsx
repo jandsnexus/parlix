@@ -4,7 +4,7 @@ import { checkCode, failedTries, registerFail, resetTries, setUnlocked } from '.
 import { Icon } from './Icon'
 import { Sphere } from './Sphere'
 
-type Phase = 'charging' | 'code' | 'checking' | 'denied' | 'granted' | 'leaving'
+type Phase = 'charging' | 'code' | 'checking' | 'denied' | 'granted' | 'leaving' | 'cancel'
 
 const STEPS = [
   { at: 0, text: 'Knoten werden initialisiert' },
@@ -17,8 +17,8 @@ const STEPS = [
  * locked = true: nach dem Aufladen erscheint die Code-Eingabe.
  * locked = false: kurzer Ladebildschirm, dann geht es direkt in die App.
  */
-export function Gate({ locked, onReveal, onDone }: { locked: boolean; onReveal: () => void; onDone: () => void }) {
-  const duration = locked ? 2800 : 1900
+export function Gate({ locked, onReveal, onDone, onCancel, quick }: { locked: boolean; onReveal: () => void; onDone: () => void; onCancel?: () => void; quick?: boolean }) {
+  const duration = quick ? 1100 : locked ? 2800 : 1900
   const [start] = useState(() => performance.now())
   const [phase, setPhase] = useState<Phase>('charging')
   const [pct, setPct] = useState(0)
@@ -220,6 +220,19 @@ export function Gate({ locked, onReveal, onDone }: { locked: boolean; onReveal: 
         </div>
 
         <h1 className="gate-word">PARLIX</h1>
+        {onCancel && (
+          <button
+            type="button"
+            className="gate-cancel"
+            disabled={phase === 'granted' || phase === 'leaving'}
+            onClick={() => {
+              setPhase('cancel')
+              window.setTimeout(onCancel, 260)
+            }}
+          >
+            <Icon name="back" size={16} /> Zurück zur Schule
+          </button>
+        )}
 
         {locked && (
           <form className="code-panel" onSubmit={submit} noValidate aria-hidden={charging}>

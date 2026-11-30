@@ -116,7 +116,7 @@ export function Header({ lang, area = 'lang' }: { lang: LangId | null; area?: 'l
                 window.dispatchEvent(new Event('parlix:lock'))
               }}
             >
-              <Icon name="logout" size={16} /> App sperren
+              <Icon name="logout" size={16} /> Sprachen sperren
             </button>
           </div>
         </div>
