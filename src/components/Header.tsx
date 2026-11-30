@@ -29,7 +29,7 @@ export function Header({ lang, area = 'lang' }: { lang: LangId | null; area?: 'l
           <div className="lang-switch period-switch">
             <span className="lang-pill active" data-theme-pill="noten">
               <span className="lang-dot" />
-              Noten
+              Schule
             </span>
             <label className="period-select">
               <span className="sr-only">Halbjahr wählen</span>

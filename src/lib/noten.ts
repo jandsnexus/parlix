@@ -1,14 +1,21 @@
 import { useSyncExternalStore } from 'react'
 import { todayStr, uid } from './util'
 
-/* ============ Parlix Noten – Datenmodell, Speicher und Rechenlogik ============
- * Unterstützt die drei in Deutschland üblichen Systeme:
+/* ============ Parlix Schule – Datenmodell, Speicher und Rechenlogik ============
+ * Notensysteme:
  *  - noten:  1–6 mit Tendenzen (1+, 2-, …)
  *  - punkte: 0–15 Punkte (Oberstufe, KMK-Schlüssel)
  *  - komma:  Kommanoten 1,0–6,0
+ * Gewichtung über die Notenart: Schulaufgabe zählt doppelt, Kurzarbeit, Mündlich
+ * und Praktikum einfach (in den Einstellungen änderbar).
  */
 
 export type System = 'noten' | 'punkte' | 'komma'
+
+export const KINDS = ['Schulaufgabe', 'Kurzarbeit', 'Mündlich', 'Praktikum'] as const
+export type Kind = (typeof KINDS)[number]
+export const EXAM_KINDS = [...KINDS, 'Sonstiges'] as const
+export const DEFAULT_WEIGHTS: Record<Kind, number> = { Schulaufgabe: 2, Kurzarbeit: 1, Mündlich: 1, Praktikum: 1 }
 
 export interface Period {
   id: string
@@ -17,34 +24,21 @@ export interface Period {
   created: number
 }
 
-export interface Category {
-  id: string
-  name: string
-  /** Anteil an der Fachnote in Prozent */
-  share: number
-}
-
 export interface Subject {
   id: string
   periodId: string
   name: string
   color: number
-  /** Gewicht im Gesamtschnitt (Hauptfach / LK = 2) */
-  weight: number
-  categories: Category[]
-  /** Wunsch-Zeugnisnote (Note 1–6 bzw. Punkte 0–15 bzw. Kommanote) */
-  target: number | null
-  /** Fest eingetragene Zeugnis-/Halbjahresnote – überschreibt die Berechnung */
+  teacher: string
+  /** Fest eingetragene Zeugnisnote – überschreibt die Berechnung */
   final: number | null
 }
 
 export interface Grade {
   id: string
   subjectId: string
-  categoryId: string
+  kind: Kind
   value: number
-  weight: number
-  kind: string
   date: string
   title: string
   note: string
@@ -53,50 +47,84 @@ export interface Grade {
 export interface Exam {
   id: string
   subjectId: string
-  categoryId: string
   date: string
   kind: string
   title: string
   gradeId: string | null
 }
 
+export interface School {
+  name: string
+  type: string
+  town: string
+  klasse: string
+}
+
+export interface PraktikumBlock {
+  id: string
+  title: string
+  start: string
+  end: string
+  /** Wochentage 1 = Mo … 7 = So */
+  days: number[]
+}
+
+export interface PraktikumEntry {
+  id: string
+  date: string
+  hours: number
+  absent: boolean
+  text: string
+}
+
+export interface PraktikumGrade {
+  id: string
+  date: string
+  title: string
+  value: number
+}
+
+export interface Praktikum {
+  company: string
+  department: string
+  town: string
+  contact: string
+  phone: string
+  email: string
+  blocks: PraktikumBlock[]
+  entries: PraktikumEntry[]
+  grades: PraktikumGrade[]
+}
+
 export interface NotenSettings {
-  /** Wert einer Tendenz im System 1–6: 1+ = 0,75 (0.25) oder 0,67 (0.33) */
   tendency: number
-  /** Bei genau x,5 im System 1–6: zur besseren oder schlechteren Note runden */
   half: 'worse' | 'better'
-  /** Gesamtschnitt aus gerundeten Zeugnisnoten oder aus den genauen Fachschnitten */
-  overall: 'rounded' | 'exact'
+  weights: Record<Kind, number>
+  /** Praktikumsnote als eigenes Fach im Gesamtschnitt */
+  praktikumInOverall: boolean
 }
 
 export interface NotenState {
-  v: 1
+  v: 2
+  school: School
   periods: Period[]
   activePeriod: string
   subjects: Subject[]
   grades: Grade[]
   exams: Exam[]
+  praktikum: Praktikum
   settings: NotenSettings
 }
 
-export const KINDS = ['Klassenarbeit', 'Klausur', 'Test', 'Mündlich', 'Referat', 'Hausaufgabe', 'Projekt', 'Sonstiges'] as const
-const WRITTEN = new Set(['Klassenarbeit', 'Klausur', 'Test'])
+export const SCHOOL_TYPES = ['Gymnasium', 'Realschule', 'Mittelschule', 'Gesamtschule', 'FOS', 'BOS', 'Berufsschule', 'Berufsfachschule', 'Fachschule', 'Andere']
 
 export const SUBJECT_PRESETS = [
-  'Deutsch', 'Mathematik', 'Englisch', 'Französisch', 'Spanisch', 'Latein', 'Arabisch', 'Biologie', 'Chemie', 'Physik',
-  'Informatik', 'Geschichte', 'Erdkunde', 'Politik', 'Wirtschaft', 'Religion', 'Ethik', 'Philosophie', 'Kunst', 'Musik', 'Sport',
+  'Deutsch', 'Englisch', 'Mathematik', 'Französisch', 'Spanisch', 'Latein', 'Physik', 'Chemie', 'Biologie', 'Informatik',
+  'Geschichte', 'Sozialkunde', 'Geografie', 'Wirtschaft', 'BWR', 'Pädagogik', 'Psychologie', 'Technologie', 'Religion', 'Ethik', 'Kunst', 'Musik', 'Sport',
 ]
-const MAIN = new Set(['Deutsch', 'Mathematik', 'Englisch'])
 
-export const SUBJECT_COLORS = ['#f5c46b', '#a78bfa', '#60a5fa', '#34d399', '#f472b6', '#fb923c', '#22d3ee', '#facc15', '#c084fc', '#4ade80', '#f87171', '#94a3b8']
-
-export const WEIGHT_TEMPLATES: { label: string; cats: { name: string; share: number }[] }[] = [
-  { label: '50 / 50', cats: [{ name: 'Schriftlich', share: 50 }, { name: 'Mündlich', share: 50 }] },
-  { label: '60 / 40', cats: [{ name: 'Schriftlich', share: 60 }, { name: 'Mündlich', share: 40 }] },
-  { label: '⅔ / ⅓', cats: [{ name: 'Schriftlich', share: 66.67 }, { name: 'Mündlich', share: 33.33 }] },
-  { label: '40 / 60', cats: [{ name: 'Schriftlich', share: 40 }, { name: 'Mündlich', share: 60 }] },
-  { label: 'Alles gleich', cats: [{ name: 'Alle Noten', share: 100 }] },
-]
+/** Gedämpfte Fachfarben passend zu Dunkelblau / Grau / Beige */
+export const SUBJECT_COLORS = ['#9fb1c9', '#d8c4a0', '#a8c3a0', '#c9a9a6', '#b5abc8', '#8fb3b0', '#d4b483', '#a3a9b5', '#c2b59b', '#93a7c0', '#c6a58f', '#b0bfa3']
 
 export const SYSTEM_LABEL: Record<System, string> = {
   noten: 'Noten 1–6 (mit + / −)',
@@ -131,8 +159,6 @@ export function options(system: System, t: number): Option[] {
 }
 
 export const higherIsBetter = (s: System) => s === 'punkte'
-export const bestValue = (s: System, t: number) => (s === 'punkte' ? 15 : s === 'komma' ? 1 : 1 - t)
-export const worstValue = (s: System) => (s === 'punkte' ? 0 : 6)
 
 /** 0 = schlechteste, 1 = beste Leistung */
 export function quality(v: number, s: System): number {
@@ -140,12 +166,18 @@ export function quality(v: number, s: System): number {
   return Math.min(1, Math.max(0, q))
 }
 
-/** Farbton von Rot (schlecht) über Bernstein zu Grün (gut) */
+/* Gedämpfte Skala: Ton (schlecht) → Sand → Salbei (gut) */
+const CLAY = [212, 145, 122]
+const SAND = [216, 196, 160]
+const SAGE = [160, 196, 152]
+function mix(a: number[], b: number[], k: number) {
+  return a.map((x, i) => Math.round(x + (b[i] - x) * k))
+}
 export function tone(v: number | null, s: System): string {
   if (v == null || Number.isNaN(v)) return 'var(--muted)'
   const q = quality(v, s)
-  const h = q < 0.5 ? 8 + q * 2 * 34 : 42 + (q - 0.5) * 2 * 100
-  return `hsl(${h.toFixed(0)} 78% 64%)`
+  const c = q < 0.55 ? mix(CLAY, SAND, q / 0.55) : mix(SAND, SAGE, (q - 0.55) / 0.45)
+  return `rgb(${c[0]} ${c[1]} ${c[2]})`
 }
 
 export function comma(n: number, digits = 2): string {
@@ -153,7 +185,6 @@ export function comma(n: number, digits = 2): string {
 }
 const round2 = (n: number) => Math.round(n * 100) / 100
 
-/** Einzelnote anzeigen: 2+, 11, 2,3 */
 export function label(v: number, s: System, t: number): string {
   if (s === 'punkte') return String(Math.round(v))
   if (s === 'komma') return comma(v, 1)
@@ -161,13 +192,11 @@ export function label(v: number, s: System, t: number): string {
   return o ? o.label : comma(v, 2)
 }
 
-/** Durchschnitt anzeigen */
 export function avgText(v: number | null, s: System): string {
   if (v == null) return '–'
   return s === 'punkte' ? comma(v, 1) : comma(v, 2)
 }
 
-/** Zeugnisnote (ganzzahlige Note bzw. Punkte; Kommanoten auf eine Stelle) */
 export function roundFinal(v: number, s: System, half: NotenSettings['half']): number {
   if (s === 'punkte') return Math.min(15, Math.max(0, Math.floor(v + 0.5 + 1e-9)))
   if (s === 'komma') return Math.min(6, Math.max(1, Math.round(v * 10 + 1e-9) / 10))
@@ -179,33 +208,35 @@ export function roundFinal(v: number, s: System, half: NotenSettings['half']): n
   return Math.min(6, Math.max(1, r))
 }
 
-/** Punkte ↔ Note */
+export function finalText(v: number | null, s: System): string {
+  if (v == null) return '–'
+  if (s === 'punkte') return `${Math.round(v)} P`
+  if (s === 'komma') return comma(v, 1)
+  return String(Math.round(v))
+}
+
 export const pointsToNote = (p: number) => (p <= 0 ? 6 : (17 - p) / 3)
 export const pointsBand = (p: number) => (p <= 0 ? 6 : Math.min(5, Math.ceil((16 - Math.round(p)) / 3)))
 export function pointsLabel(p: number): string {
   const r = Math.round(p)
   if (r <= 0) return '6'
   const n = pointsBand(r)
-  const pos = (16 - r) % 3 // 1 → "+", 2 → "", 0 → "-"
+  const pos = (16 - r) % 3
   return `${n}${pos === 1 ? '+' : pos === 0 ? '-' : ''}`
 }
 export function word(v: number, s: System): string {
   const n = s === 'punkte' ? pointsBand(v) : Math.min(6, Math.max(1, Math.round(v)))
   return WORDS[n]
 }
-
-/** Vergleichbare Note 1–6 (für Statistik über Systeme hinweg) */
 export const asNote = (v: number, s: System) => (s === 'punkte' ? pointsToNote(v) : v)
 
 /* ---------------- Notenschlüssel ---------------- */
 
-/** KMK-Schlüssel der Oberstufe: Mindestprozent je Punktzahl 15 … 1 */
 export const KMK_KEY = [95, 90, 85, 80, 75, 70, 65, 60, 55, 50, 45, 40, 33, 27, 20]
 export function percentToPoints(pct: number): number {
   const i = KMK_KEY.findIndex((min) => pct >= min - 1e-9)
   return i === -1 ? 0 : 15 - i
 }
-/** IHK-Schlüssel (Noten 1–6) */
 export const IHK_KEY: [number, number][] = [
   [92, 1],
   [81, 2],
@@ -217,13 +248,10 @@ export const IHK_KEY: [number, number][] = [
 export function percentToIhk(pct: number): number {
   return (IHK_KEY.find(([min]) => pct >= min - 1e-9) ?? [0, 6])[1]
 }
-
-/** Abiturdurchschnittsnote aus der Gesamtpunktzahl (KMK, Anlage 4): N = 17/3 − P/180, auf eine Stelle abgeschnitten */
 export function abiNote(points: number): number | null {
   if (!Number.isFinite(points) || points < 300 || points > 900) return null
   if (points >= 823) return 1
-  const n = 17 / 3 - points / 180
-  return Math.floor(n * 10 + 1e-9) / 10
+  return Math.floor((17 / 3 - points / 180) * 10 + 1e-9) / 10
 }
 
 /* ---------------- Berechnung ---------------- */
@@ -231,106 +259,112 @@ export function abiNote(points: number): number | null {
 export interface SubjectCalc {
   avg: number | null
   final: number | null
-  /** true = Zeugnisnote ist fest eingetragen */
   fixed: boolean
   count: number
-  cats: { cat: Category; avg: number | null; count: number; grades: Grade[] }[]
+  byKind: { kind: Kind; avg: number | null; count: number; weight: number }[]
 }
 
 export function gradesOf(st: NotenState, subjectId: string): Grade[] {
-  return st.grades.filter((g) => g.subjectId === subjectId).sort((a, b) => a.date.localeCompare(b.date))
+  return st.grades.filter((g) => g.subjectId === subjectId).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
 }
 
-export function subjectAvg(sub: Subject, grades: Grade[]): number | null {
-  return calcSubject(sub, grades, 'worse', 'noten').avg
+export function weightOf(kind: string, w: NotenSettings['weights']): number {
+  return (w as Record<string, number>)[kind] ?? 1
 }
 
-export function calcSubject(sub: Subject, grades: Grade[], half: NotenSettings['half'], system: System): SubjectCalc {
-  const first = sub.categories[0]
-  const cats = sub.categories.map((cat) => {
-    const gs = grades.filter((g) => g.categoryId === cat.id || (cat === first && !sub.categories.some((c) => c.id === g.categoryId)))
-    const w = gs.reduce((s, g) => s + g.weight, 0)
-    const avg = w > 0 ? gs.reduce((s, g) => s + g.value * g.weight, 0) / w : null
-    return { cat, avg, count: gs.length, grades: gs }
-  })
-  const used = cats.filter((c) => c.avg != null && c.cat.share > 0)
-  const shares = used.reduce((s, c) => s + c.cat.share, 0)
-  let avg: number | null = shares > 0 ? used.reduce((s, c) => s + (c.avg as number) * c.cat.share, 0) / shares : null
-  if (avg == null) {
-    // nur Kategorien mit 0 % belegt → einfacher gewichteter Schnitt
-    const w = grades.reduce((s, g) => s + g.weight, 0)
-    avg = w > 0 ? grades.reduce((s, g) => s + g.value * g.weight, 0) / w : null
+/** Gewichteter Schnitt: jede Note zählt mit dem Gewicht ihrer Art */
+export function weightedAvg(grades: { kind: string; value: number }[], w: NotenSettings['weights']): number | null {
+  let sum = 0
+  let ws = 0
+  for (const g of grades) {
+    const k = weightOf(g.kind, w)
+    sum += g.value * k
+    ws += k
   }
+  return ws > 0 ? sum / ws : null
+}
+
+export function calcSubject(sub: Subject, grades: Grade[], settings: NotenSettings, system: System): SubjectCalc {
+  const avg = weightedAvg(grades, settings.weights)
   const fixed = sub.final != null
-  const final = fixed ? sub.final : avg == null ? null : roundFinal(avg, system, half)
-  return { avg, final, fixed, count: grades.length, cats }
+  const final = fixed ? sub.final : avg == null ? null : roundFinal(avg, system, settings.half)
+  const byKind = KINDS.map((kind) => {
+    const gs = grades.filter((g) => g.kind === kind)
+    return { kind, avg: gs.length ? gs.reduce((s, g) => s + g.value, 0) / gs.length : null, count: gs.length, weight: settings.weights[kind] }
+  })
+  return { avg, final, fixed, count: grades.length, byKind }
 }
 
 export interface PeriodCalc {
   period: Period
   subjects: { sub: Subject; calc: SubjectCalc }[]
+  /** Schnitt aus den Zeugnisnoten aller benoteten Fächer */
   overall: number | null
+  /** genauer Schnitt aus den ungerundeten Fachschnitten */
+  exact: number | null
   count: number
+  praktikum: number | null
+}
+
+export function praktikumAvg(st: NotenState): number | null {
+  const g = st.praktikum.grades
+  return g.length ? g.reduce((s, x) => s + x.value, 0) / g.length : null
 }
 
 export function calcPeriod(st: NotenState, periodId = st.activePeriod): PeriodCalc {
   const period = st.periods.find((p) => p.id === periodId) ?? st.periods[0]
   const subs = st.subjects.filter((s) => s.periodId === period.id)
-  const subjects = subs.map((sub) => ({ sub, calc: calcSubject(sub, gradesOf(st, sub.id), st.settings.half, period.system) }))
-  const graded = subjects.filter((x) => (st.settings.overall === 'rounded' || x.calc.fixed ? x.calc.final : x.calc.avg) != null)
-  const w = graded.reduce((s, x) => s + x.sub.weight, 0)
-  const overall =
-    w > 0 ? graded.reduce((s, x) => s + ((st.settings.overall === 'rounded' || x.calc.fixed ? x.calc.final : x.calc.avg) as number) * x.sub.weight, 0) / w : null
-  return { period, subjects, overall, count: subjects.reduce((s, x) => s + x.calc.count, 0) }
+  const subjects = subs.map((sub) => ({ sub, calc: calcSubject(sub, gradesOf(st, sub.id), st.settings, period.system) }))
+  const finals = subjects.map((x) => x.calc.final).filter((v): v is number => v != null)
+  const exacts = subjects.map((x) => (x.calc.fixed ? x.calc.final : x.calc.avg)).filter((v): v is number => v != null)
+  const pr = periodId === st.activePeriod && st.settings.praktikumInOverall ? praktikumAvg(st) : null
+  if (pr != null) {
+    finals.push(roundFinal(pr, period.system, st.settings.half))
+    exacts.push(pr)
+  }
+  const mean = (a: number[]) => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : null)
+  return { period, subjects, overall: mean(finals), exact: mean(exacts), count: subjects.reduce((s, x) => s + x.calc.count, 0), praktikum: praktikumAvg(st) }
 }
 
-/** Erreicht dieser Schnitt das Ziel (Zeugnisnote)? */
-export function meetsTarget(avg: number, target: number, s: System, half: NotenSettings['half']): boolean {
-  const r = roundFinal(avg, s, half)
-  return higherIsBetter(s) ? r >= target : r <= target + 1e-9
-}
-
-export interface WhatIf {
-  option: Option
-  avg: number
-  final: number
-  ok: boolean | null
-}
-
-/** Was-wäre-wenn: Ergebnis für jede mögliche nächste Note */
-export function whatIf(st: NotenState, sub: Subject, system: System, categoryId: string, weight: number): WhatIf[] {
-  const base = gradesOf(st, sub.id)
-  return options(system, st.settings.tendency).map((option) => {
-    const extra: Grade = { id: 'x', subjectId: sub.id, categoryId, value: option.value, weight, kind: '', date: todayStr(), title: '', note: '' }
-    const c = calcSubject({ ...sub, final: null }, [...base, extra], st.settings.half, system)
-    const avg = c.avg as number
-    const final = c.final as number
-    return { option, avg, final, ok: sub.target == null ? null : meetsTarget(avg, sub.target, system, st.settings.half) }
-  })
-}
-
-/** Schlechteste Note, mit der das Ziel noch erreicht wird (null = unmöglich, 'safe' = klappt immer) */
-export function needed(rows: WhatIf[]): Option | null | 'safe' {
-  if (!rows.length || rows[0].ok == null) return null
-  const passing = rows.filter((r) => r.ok)
-  if (!passing.length) return null
-  if (passing.length === rows.length) return 'safe'
-  return passing[passing.length - 1].option // Optionen laufen von bester zu schlechtester Note
-}
-
-/** Verlauf des Gesamtschnitts nach jeder neuen Note */
+/** Verlauf des genauen Gesamtschnitts nach jeder neuen Note */
 export function overallTimeline(st: NotenState, periodId = st.activePeriod): { date: string; value: number }[] {
-  const period = st.periods.find((p) => p.id === periodId)
-  if (!period) return []
   const subIds = new Set(st.subjects.filter((s) => s.periodId === periodId).map((s) => s.id))
   const gs = st.grades.filter((g) => subIds.has(g.subjectId)).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
   const out: { date: string; value: number }[] = []
   for (let i = 0; i < gs.length; i++) {
-    const partial: NotenState = { ...st, grades: gs.slice(0, i + 1), subjects: st.subjects.map((s) => ({ ...s, final: null })) }
-    const v = calcPeriod({ ...partial, settings: { ...st.settings, overall: 'exact' } }, periodId).overall
+    const partial: NotenState = { ...st, grades: gs.slice(0, i + 1), subjects: st.subjects.map((s) => ({ ...s, final: null })), settings: { ...st.settings, praktikumInOverall: false } }
+    const v = calcPeriod(partial, periodId).exact
     if (v != null) out.push({ date: gs[i].date, value: v })
   }
   return out
+}
+
+/* ---------------- Praktikum ---------------- */
+
+export function parseDate(d: string): Date {
+  const [y, m, day] = d.split('-').map(Number)
+  return new Date(y, m - 1, day)
+}
+export const isoWeekday = (d: Date) => ((d.getDay() + 6) % 7) + 1
+
+/** Alle Praktikumstage eines Zeitraums */
+export function blockDays(b: PraktikumBlock): string[] {
+  const out: string[] = []
+  if (!b.start || !b.end || b.end < b.start) return out
+  const d = parseDate(b.start)
+  const end = parseDate(b.end)
+  let guard = 0
+  while (d <= end && guard++ < 800) {
+    if (b.days.includes(isoWeekday(d))) out.push(todayStr(d))
+    d.setDate(d.getDate() + 1)
+  }
+  return out
+}
+
+export function praktikumDays(p: Praktikum): Set<string> {
+  const s = new Set<string>()
+  for (const b of p.blocks) for (const d of blockDays(b)) s.add(d)
+  return s
 }
 
 /* ---------------- Speicher ---------------- */
@@ -342,40 +376,87 @@ function schoolYear(d = new Date()): string {
   const start = d.getMonth() >= 7 ? y : y - 1
   return `${start}/${String((start + 1) % 100).padStart(2, '0')}`
 }
-function halfName(d = new Date()): string {
+export function halfName(d = new Date()): string {
   const m = d.getMonth()
   return `${m >= 7 || m === 0 ? '1' : '2'}. Halbjahr ${schoolYear(d)}`
 }
 
+const emptyPraktikum = (): Praktikum => ({ company: '', department: '', town: '', contact: '', phone: '', email: '', blocks: [], entries: [], grades: [] })
+
 function fresh(): NotenState {
   const p: Period = { id: uid('p'), name: halfName(), system: 'noten', created: Date.now() }
-  return { v: 1, periods: [p], activePeriod: p.id, subjects: [], grades: [], exams: [], settings: { tendency: 0.25, half: 'worse', overall: 'rounded' } }
+  return {
+    v: 2,
+    school: { name: '', type: '', town: '', klasse: '' },
+    periods: [p],
+    activePeriod: p.id,
+    subjects: [],
+    grades: [],
+    exams: [],
+    praktikum: emptyPraktikum(),
+    settings: { tendency: 0.25, half: 'worse', weights: { ...DEFAULT_WEIGHTS }, praktikumInOverall: false },
+  }
+}
+
+/** Alte Notenarten auf die neuen abbilden */
+function mapKind(k: string): Kind {
+  if ((KINDS as readonly string[]).includes(k)) return k as Kind
+  if (/klassenarbeit|klausur|schulaufgabe/i.test(k)) return 'Schulaufgabe'
+  if (/test|kurz|stegreif/i.test(k)) return 'Kurzarbeit'
+  if (/praktikum/i.test(k)) return 'Praktikum'
+  return 'Mündlich'
+}
+
+type Loose = Record<string, unknown>
+
+function migrate(raw: unknown): NotenState | null {
+  const s = raw as Loose | null
+  if (!s || !Array.isArray(s.periods) || !s.periods.length) return null
+  const d = fresh()
+  const periods = s.periods as Period[]
+  const settings = (s.settings ?? {}) as Partial<NotenSettings>
+  const list = (k: string) => (Array.isArray(s[k]) ? (s[k] as Loose[]) : [])
+  return {
+    v: 2,
+    school: { ...d.school, ...((s.school ?? {}) as Partial<School>) },
+    periods,
+    activePeriod: periods.some((p) => p.id === s.activePeriod) ? (s.activePeriod as string) : periods[0].id,
+    subjects: list('subjects').map((x) => ({
+      id: String(x.id),
+      periodId: String(x.periodId),
+      name: String(x.name ?? ''),
+      color: Number(x.color ?? 0) % SUBJECT_COLORS.length,
+      teacher: String(x.teacher ?? ''),
+      final: x.final == null ? null : Number(x.final),
+    })),
+    grades: list('grades')
+      .filter((g) => g.value != null && Number.isFinite(Number(g.value)))
+      .map((g) => ({ id: String(g.id), subjectId: String(g.subjectId), kind: mapKind(String(g.kind ?? '')), value: Number(g.value), date: String(g.date), title: String(g.title ?? ''), note: String(g.note ?? '') })),
+    exams: list('exams').map((e) => {
+      const k = String(e.kind ?? '')
+      return { id: String(e.id), subjectId: String(e.subjectId), date: String(e.date), kind: (EXAM_KINDS as readonly string[]).includes(k) ? k : mapKind(k), title: String(e.title ?? ''), gradeId: e.gradeId ? String(e.gradeId) : null }
+    }),
+    praktikum: { ...emptyPraktikum(), ...((s.praktikum ?? {}) as Partial<Praktikum>) },
+    settings: {
+      tendency: settings.tendency ?? 0.25,
+      half: settings.half ?? 'worse',
+      weights: { ...DEFAULT_WEIGHTS, ...(settings.weights ?? {}) },
+      praktikumInOverall: settings.praktikumInOverall ?? false,
+    },
+  }
 }
 
 function load(): NotenState {
   try {
     const raw = localStorage.getItem(KEY)
     if (raw) {
-      const s = JSON.parse(raw) as NotenState
-      if (s && s.v === 1 && Array.isArray(s.periods) && s.periods.length) return sanitize(s)
+      const m = migrate(JSON.parse(raw))
+      if (m) return m
     }
   } catch {
     /* defekte Daten → neu anfangen */
   }
   return fresh()
-}
-
-function sanitize(s: NotenState): NotenState {
-  const d = fresh()
-  return {
-    v: 1,
-    periods: s.periods,
-    activePeriod: s.periods.some((p) => p.id === s.activePeriod) ? s.activePeriod : s.periods[0].id,
-    subjects: s.subjects ?? [],
-    grades: s.grades ?? [],
-    exams: s.exams ?? [],
-    settings: { ...d.settings, ...(s.settings ?? {}) },
-  }
 }
 
 let state: NotenState = load()
@@ -411,50 +492,28 @@ export function useNoten(): NotenState {
 }
 export const getNoten = () => state
 
-function makeCats(cats: { name: string; share: number }[]): Category[] {
-  return cats.map((c) => ({ id: uid('c'), name: c.name, share: c.share }))
-}
-
-/** Passende Kategorie für eine Notenart */
-export function categoryFor(sub: Subject, kind: string): string {
-  const written = WRITTEN.has(kind)
-  const byName = sub.categories.find((c) => (written ? /schrift|klausur|arbeit/i : /münd|mitarbeit|sonst/i).test(c.name))
-  return (byName ?? sub.categories[0]).id
-}
-
 export const noten = {
+  setSchool(p: Partial<School>) {
+    set({ ...state, school: { ...state.school, ...p } })
+  },
   addSubjects(names: string[]) {
     const pid = state.activePeriod
     const existing = state.subjects.filter((s) => s.periodId === pid)
     const used = new Set(existing.map((s) => s.name.toLowerCase()))
     const add = names
       .filter((n) => n.trim() && !used.has(n.trim().toLowerCase()))
-      .map<Subject>((n, i) => ({
-        id: uid('s'),
-        periodId: pid,
-        name: n.trim(),
-        color: (existing.length + i) % SUBJECT_COLORS.length,
-        weight: 1,
-        categories: makeCats(WEIGHT_TEMPLATES[MAIN.has(n) ? 0 : 1].cats.map((c) => ({ ...c }))),
-        target: null,
-        final: null,
-      }))
+      .map<Subject>((n, i) => ({ id: uid('s'), periodId: pid, name: n.trim(), color: (existing.length + i) % SUBJECT_COLORS.length, teacher: '', final: null }))
     set({ ...state, subjects: [...state.subjects, ...add] })
     return add
   },
-  saveSubject(sub: Subject) {
-    const has = state.subjects.some((s) => s.id === sub.id)
-    const subjects = has ? state.subjects.map((s) => (s.id === sub.id ? sub : s)) : [...state.subjects, sub]
-    // Noten aus gelöschten Kategorien in die erste Kategorie verschieben
-    const ids = new Set(sub.categories.map((c) => c.id))
-    const grades = state.grades.map((g) => (g.subjectId === sub.id && !ids.has(g.categoryId) ? { ...g, categoryId: sub.categories[0].id } : g))
-    set({ ...state, subjects, grades })
-  },
   newSubject(): Subject {
     const n = state.subjects.filter((s) => s.periodId === state.activePeriod).length
-    return { id: uid('s'), periodId: state.activePeriod, name: '', color: n % SUBJECT_COLORS.length, weight: 1, categories: makeCats(WEIGHT_TEMPLATES[0].cats), target: null, final: null }
+    return { id: uid('s'), periodId: state.activePeriod, name: '', color: n % SUBJECT_COLORS.length, teacher: '', final: null }
   },
-  makeCats,
+  saveSubject(sub: Subject) {
+    const has = state.subjects.some((s) => s.id === sub.id)
+    set({ ...state, subjects: has ? state.subjects.map((s) => (s.id === sub.id ? sub : s)) : [...state.subjects, sub] })
+  },
   removeSubject(id: string) {
     set({ ...state, subjects: state.subjects.filter((s) => s.id !== id), grades: state.grades.filter((g) => g.subjectId !== id), exams: state.exams.filter((e) => e.subjectId !== id) })
   },
@@ -479,11 +538,7 @@ export const noten = {
   },
   addPeriod(name: string, system: System, copyFrom: string | null) {
     const p: Period = { id: uid('p'), name: name.trim() || halfName(), system, created: Date.now() }
-    const copied = copyFrom
-      ? state.subjects
-          .filter((s) => s.periodId === copyFrom)
-          .map((s) => ({ ...s, id: uid('s'), periodId: p.id, final: null, target: null, categories: makeCats(s.categories) }))
-      : []
+    const copied = copyFrom ? state.subjects.filter((s) => s.periodId === copyFrom).map((s) => ({ ...s, id: uid('s'), periodId: p.id, final: null })) : []
     set({ ...state, periods: [...state.periods, p], activePeriod: p.id, subjects: [...state.subjects, ...copied] })
   },
   savePeriod(p: Period) {
@@ -505,15 +560,40 @@ export const noten = {
   setSettings(p: Partial<NotenSettings>) {
     set({ ...state, settings: { ...state.settings, ...p } })
   },
+  setPraktikum(p: Partial<Praktikum>) {
+    set({ ...state, praktikum: { ...state.praktikum, ...p } })
+  },
+  saveBlock(b: PraktikumBlock) {
+    const list = state.praktikum.blocks
+    const blocks = list.some((x) => x.id === b.id) ? list.map((x) => (x.id === b.id ? b : x)) : [...list, b]
+    noten.setPraktikum({ blocks: [...blocks].sort((a, c) => a.start.localeCompare(c.start)) })
+  },
+  removeBlock(id: string) {
+    noten.setPraktikum({ blocks: state.praktikum.blocks.filter((b) => b.id !== id) })
+  },
+  saveEntry(e: PraktikumEntry) {
+    const list = state.praktikum.entries
+    noten.setPraktikum({ entries: list.some((x) => x.id === e.id) ? list.map((x) => (x.id === e.id ? e : x)) : [...list, e] })
+  },
+  removeEntry(id: string) {
+    noten.setPraktikum({ entries: state.praktikum.entries.filter((e) => e.id !== id) })
+  },
+  savePGrade(g: PraktikumGrade) {
+    const list = state.praktikum.grades
+    noten.setPraktikum({ grades: list.some((x) => x.id === g.id) ? list.map((x) => (x.id === g.id ? g : x)) : [...list, g] })
+  },
+  removePGrade(id: string) {
+    noten.setPraktikum({ grades: state.praktikum.grades.filter((g) => g.id !== id) })
+  },
   exportJson(): string {
-    return JSON.stringify({ app: 'parlix-noten', exported: new Date().toISOString(), data: state }, null, 2)
+    return JSON.stringify({ app: 'parlix-schule', exported: new Date().toISOString(), data: state }, null, 2)
   },
   importJson(text: string): boolean {
     try {
       const parsed = JSON.parse(text)
-      const data = (parsed?.data ?? parsed) as NotenState
-      if (!data || data.v !== 1 || !Array.isArray(data.periods) || !data.periods.length) return false
-      set(sanitize(data))
+      const m = migrate(parsed?.data ?? parsed)
+      if (!m) return false
+      set(m)
       return true
     } catch {
       return false
@@ -522,33 +602,26 @@ export const noten = {
   reset() {
     set(fresh())
   },
-  /** Nur für Tests */
   _replace(s: NotenState) {
     set(s)
   },
 }
 
-export function newGrade(sub: Subject, kind: string = 'Klassenarbeit'): Grade {
-  return { id: uid('g'), subjectId: sub.id, categoryId: categoryFor(sub, kind), value: NaN, weight: 1, kind, date: todayStr(), title: '', note: '' }
+export function newGrade(sub: Subject, kind: Kind = 'Schulaufgabe'): Grade {
+  return { id: uid('g'), subjectId: sub.id, kind, value: NaN, date: todayStr(), title: '', note: '' }
 }
 
 export function daysUntil(date: string): number {
-  const [y, m, d] = date.split('-').map(Number)
-  const a = new Date(y, m - 1, d).getTime()
+  const a = parseDate(date).getTime()
   const t = new Date()
   const b = new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime()
   return Math.round((a - b) / 86400000)
 }
 
 export function dateText(date: string, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }): string {
-  const [y, m, d] = date.split('-').map(Number)
-  return new Date(y, m - 1, d).toLocaleDateString('de-DE', opts)
+  return parseDate(date).toLocaleDateString('de-DE', opts)
 }
 
-/** Zeugnisnote anzeigen: „2“, „11 P“, „2,3“ */
-export function finalText(v: number | null, s: System): string {
-  if (v == null) return '–'
-  if (s === 'punkte') return `${Math.round(v)} P`
-  if (s === 'komma') return comma(v, 1)
-  return String(Math.round(v))
+export function schoolLine(s: School): string {
+  return [s.name, s.klasse ? `Klasse ${s.klasse}` : ''].filter(Boolean).join(' · ')
 }

@@ -76,15 +76,14 @@ Der Workflow `.github/workflows/deploy.yml` baut die App bei jedem Push auf `mai
 
 React 19, TypeScript, Vite – ohne weitere Abhängigkeiten.
 
-## Noten
+## Schule
 
-Tippe auf die Kugel (oben links oder auf der Startseite), um zwischen **Sprachen** und **Noten** zu wechseln.
+Tippe auf die Kugel (oben links oder auf der Startseite) und wähle **Schule** – die Kugel gleitet in die Mitte, wechselt von Blau zu Beige und landet im Schulbereich.
 
-- Notensysteme: 1–6 mit Tendenzen, Punkte 0–15 (KMK), Kommanoten
-- Halbjahre, Fächer mit Fachgewicht (Hauptfach / LK) und eigener Gewichtung (z. B. schriftlich 60 % / mündlich 40 %)
-- Gewichtete Einzelnoten, feste Zeugnisnote, Rundung einstellbar
-- Zielrechner („Welche Note brauche ich?“) und Was-wäre-wenn-Tabelle
-- Termine für Klassenarbeiten mit Note-eintragen danach
-- Rechner: Durchschnitt, Punkte → Note (KMK / IHK), Punkte-Tabelle, Abi-Schnitt (17/3 − P/180)
-- Statistik: Verlauf, Verteilung, Fächervergleich
-- Sicherung als JSON (Export / Import), alles bleibt lokal auf dem Gerät
+- Schule, Schulart und Klasse eintragen
+- Notenarten: Schulaufgabe (zählt doppelt), Kurzarbeit, Mündlich, Praktikum – Gewichte unter „Mehr“ änderbar
+- Notensysteme 1–6 mit + / −, Punkte 0–15, Kommanoten; Halbjahre; feste Zeugnisnote möglich
+- Kalender mit Monatsansicht, Terminen, Praktikumstagen und „Note eintragen“ nach dem Termin
+- Praktikum: Betrieb, Zeiträume, Berichtsheft mit Stunden und Fehltagen, Bewertungen (optional im Gesamtschnitt)
+- Rechner (Schnitt, Punkte → Note, Punkte-Tabelle, Abi-Schnitt) und Statistik
+- Alles bleibt lokal auf dem Gerät; Sicherung als JSON

@@ -26,6 +26,7 @@ const PATHS: Record<string, string> = {
   edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
   download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
   upload: 'M12 20V9M7 14l5-5 5 5M5 4h14',
+  briefcase: 'M4 8h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM9 8V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V8M3 13h18M11 13v2h2v-2',
   layers: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5',
   bolt: 'M13 3L5 13.5h6L10 21l8-10.5h-6z',
   hash: 'M5 9h14M5 15h14M10 4L8 20M16 4l-2 16',

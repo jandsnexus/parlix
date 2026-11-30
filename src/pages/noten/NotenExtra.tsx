@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react'
 import { Icon } from '../../components/Icon'
-import type { System } from '../../lib/noten'
+import type { Kind, System } from '../../lib/noten'
 import {
+  DEFAULT_WEIGHTS,
   IHK_KEY,
+  KINDS,
   KMK_KEY,
   SUBJECT_COLORS,
   SYSTEM_LABEL,
@@ -11,10 +13,10 @@ import {
   avgText,
   calcPeriod,
   comma,
-  daysUntil,
+  dateText,
   label,
-  newGrade,
   noten,
+  overallTimeline,
   percentToIhk,
   percentToPoints,
   pointsLabel,
@@ -22,83 +24,17 @@ import {
   tone,
   useNoten,
   word,
-  overallTimeline,
-  dateText,
 } from '../../lib/noten'
 import { nhref } from '../../lib/router'
-import type { Open } from './Noten'
-import { ExamRow, Sheets } from './Noten'
-import { GradePicker, newExam } from './Sheets'
+import { GradePicker, Seg } from './Sheets'
+import { SchoolCard } from './Noten'
 
-function Head({ title, sub }: { title: string; sub?: string }) {
+function Head({ eyebrow, title }: { eyebrow: string; title: string }) {
   return (
-    <header className="page-head">
-      <h1>{title}</h1>
-      {sub && <p className="muted">{sub}</p>}
+    <header className="sch-head">
+      <p className="sch-eyebrow">{eyebrow}</p>
+      <h1 className="sch-title">{title}</h1>
     </header>
-  )
-}
-
-/* ================= Termine ================= */
-
-export function Termine() {
-  const st = useNoten()
-  const [open, setOpen] = useState<Open>(null)
-  const subs = st.subjects.filter((s) => s.periodId === st.activePeriod)
-  const subIds = new Set(subs.map((s) => s.id))
-  const exams = st.exams.filter((e) => subIds.has(e.subjectId)).sort((a, b) => a.date.localeCompare(b.date))
-  const missing = exams.filter((e) => !e.gradeId && daysUntil(e.date) <= 0)
-  const week = exams.filter((e) => daysUntil(e.date) > 0 && daysUntil(e.date) <= 7)
-  const later = exams.filter((e) => daysUntil(e.date) > 7)
-  const done = exams.filter((e) => e.gradeId).reverse()
-  const subOf = (id: string) => subs.find((s) => s.id === id)!
-
-  const group = (title: string, list: typeof exams, withGrade = false) =>
-    list.length > 0 && (
-      <section>
-        <h2 className="section-title">{title}</h2>
-        <div className="nf-exams">
-          {list.map((e) => (
-            <ExamRow
-              key={e.id}
-              e={e}
-              sub={subOf(e.subjectId)}
-              onOpen={() => setOpen({ kind: 'exam', exam: e })}
-              onGrade={withGrade ? () => setOpen({ kind: 'grade', examId: e.id, grade: { ...newGrade(subOf(e.subjectId), e.kind), categoryId: e.categoryId, date: e.date, title: e.title } }) : undefined}
-            />
-          ))}
-        </div>
-      </section>
-    )
-
-  return (
-    <div className="page noten-page">
-      <div className="row-between wrap">
-        <Head title="Termine" sub="Klassenarbeiten, Tests und Referate im Blick – nach dem Termin trägst du die Note mit einem Tipp ein." />
-        <button type="button" className="btn btn-primary" disabled={!subs.length} onClick={() => setOpen({ kind: 'exam', exam: newExam(subs[0]) })}>
-          <Icon name="plus" size={18} /> Termin
-        </button>
-      </div>
-      {!subs.length && (
-        <div className="card center-card">
-          <p className="muted">Lege zuerst deine Fächer an.</p>
-          <a className="btn btn-primary" href={nhref()}>
-            Zur Übersicht
-          </a>
-        </div>
-      )}
-      {subs.length > 0 && !exams.length && (
-        <div className="card center-card">
-          <Icon name="calendar" size={28} />
-          <p className="muted">Noch keine Termine geplant.</p>
-        </div>
-      )}
-      {group('Note fehlt noch', missing, true)}
-      {group('Nächste 7 Tage', week)}
-      {group('Später', later)}
-      {group('Erledigt', done)}
-      <Sheets open={open} setOpen={setOpen} />
-    </div>
   )
 }
 
@@ -109,22 +45,18 @@ type Tool = 'schnitt' | 'klausur' | 'tabelle' | 'abi'
 export function Rechner() {
   const [tool, setTool] = useState<Tool>('schnitt')
   return (
-    <div className="page noten-page">
-      <Head title="Rechner" sub="Schnell etwas ausrechnen – ohne dass es in deinen Noten gespeichert wird." />
-      <div className="tabs nf-tabs">
-        {(
-          [
-            ['schnitt', 'Durchschnitt'],
-            ['klausur', 'Punkte → Note'],
-            ['tabelle', 'Punkte-Tabelle'],
-            ['abi', 'Abi-Schnitt'],
-          ] as const
-        ).map(([k, l]) => (
-          <button key={k} type="button" className={`tab ${tool === k ? 'active' : ''}`} onClick={() => setTool(k)}>
-            {l}
-          </button>
-        ))}
-      </div>
+    <div className="page sch-page">
+      <Head eyebrow="Rechner" title="Schnell ausrechnen" />
+      <Seg<Tool>
+        value={tool}
+        onChange={setTool}
+        items={[
+          { value: 'schnitt', label: 'Schnitt' },
+          { value: 'klausur', label: 'Punkte → Note' },
+          { value: 'tabelle', label: 'Tabelle' },
+          { value: 'abi', label: 'Abi' },
+        ]}
+      />
       {tool === 'schnitt' && <Schnitt />}
       {tool === 'klausur' && <Klausur />}
       {tool === 'tabelle' && <Tabelle />}
@@ -143,64 +75,68 @@ function Schnitt() {
   const sum = rows.reduce((s, r) => s + r.w, 0)
   const avg = sum ? rows.reduce((s, r) => s + r.v * r.w, 0) / sum : null
   return (
-    <div className="two-col">
-      <section className="card">
-        <div className="tabs nf-tabs">
-          {(['noten', 'punkte', 'komma'] as const).map((s) => (
-            <button
-              key={s}
-              type="button"
-              className={`tab ${sys === s ? 'active' : ''}`}
-              onClick={() => {
-                setSys(s)
-                setRows([])
-                setPick(NaN)
-              }}
-            >
-              {s === 'noten' ? '1–6' : s === 'punkte' ? '0–15' : 'Komma'}
-            </button>
-          ))}
-        </div>
+    <div className="sch-two">
+      <section className="sch-card">
+        <Seg<System>
+          value={sys}
+          onChange={(s) => {
+            setSys(s)
+            setRows([])
+            setPick(NaN)
+          }}
+          items={[
+            { value: 'noten', label: '1–6' },
+            { value: 'punkte', label: '0–15' },
+            { value: 'komma', label: 'Komma' },
+          ]}
+        />
         <GradePicker system={sys} t={t} value={pick} onChange={setPick} />
-        <div className="nf-add-row">
-        <div className="nf-chips">
-          {[0.5, 1, 2, 3].map((x) => (
-            <button key={x} type="button" className={`chip-btn ${w === x ? 'active' : ''}`} onClick={() => setW(x)}>
-              ×{String(x).replace('.', ',')}
-            </button>
-          ))}
-        </div>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={!Number.isFinite(pick)}
-            onClick={() => {
-              setRows([...rows, { v: pick, w }])
-              setPick(NaN)
-            }}
-          >
-            <Icon name="plus" size={18} /> Hinzufügen
-          </button>
-        </div>
+        <Seg<number>
+          label="Gewicht"
+          value={w}
+          onChange={setW}
+          items={[
+            { value: 1, label: 'einfach' },
+            { value: 2, label: 'doppelt' },
+          ]}
+        />
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={!Number.isFinite(pick)}
+          onClick={() => {
+            setRows([...rows, { v: pick, w }])
+            setPick(NaN)
+          }}
+        >
+          <Icon name="plus" size={18} /> Hinzufügen
+        </button>
       </section>
-      <section className="card nf-calc-out">
-        <div className="nf-big">
-          <span className="nf-big-label">Ø</span>
-          <span className="nf-big-num" style={{ color: tone(avg, sys) }}>
+      <section className="sch-card">
+        <div className="sch-avg">
+          <span className="sch-avg-num" style={{ color: tone(avg, sys) }}>
             {avgText(avg, sys)}
           </span>
-          {avg != null && <span className="nf-big-word">{word(avg, sys)}</span>}
+          <span className="sch-avg-label">
+            Durchschnitt
+            {avg != null && (
+              <>
+                <br />
+                <em>{word(avg, sys)}</em>
+              </>
+            )}
+          </span>
         </div>
-        {sys === 'punkte' && avg != null && <p className="muted small">entspricht etwa Note {comma(pointsToNote(avg), 1)}</p>}
+        {sys === 'punkte' && avg != null && <p className="sch-meta">entspricht etwa Note {comma(pointsToNote(avg), 1)}</p>}
         <div className="nf-chips">
           {rows.map((r, i) => (
             <button key={i} type="button" className="nf-token" title="Entfernen" onClick={() => setRows(rows.filter((_, j) => j !== i))} style={{ ['--gc' as string]: tone(r.v, sys) }}>
               {label(r.v, sys, t)}
-              {r.w !== 1 && <small>×{String(r.w).replace('.', ',')}</small>}
+              {r.w !== 1 && <small>×{r.w}</small>}
               <Icon name="x" size={12} />
             </button>
           ))}
-          {!rows.length && <p className="muted small">Noten antippen und hinzufügen.</p>}
+          {!rows.length && <p className="sch-empty">Noten antippen und hinzufügen.</p>}
         </div>
         {rows.length > 0 && (
           <button type="button" className="btn btn-ghost" onClick={() => setRows([])}>
@@ -215,7 +151,7 @@ function Schnitt() {
 function Klausur() {
   const [got, setGot] = useState('')
   const [max, setMax] = useState('60')
-  const [key, setKey] = useState<'kmk' | 'ihk'>('kmk')
+  const [key, setKey] = useState<'kmk' | 'ihk'>('ihk')
   const g = parseFloat(got.replace(',', '.'))
   const m = parseFloat(max.replace(',', '.'))
   const ok = Number.isFinite(g) && Number.isFinite(m) && m > 0 && g >= 0 && g <= m
@@ -225,45 +161,47 @@ function Klausur() {
   const need = (minPct: number) => (Number.isFinite(m) && m > 0 ? Math.ceil(((minPct / 100) * m - 1e-9) * 2) / 2 : null)
 
   return (
-    <div className="two-col">
-      <section className="card">
+    <div className="sch-two">
+      <section className="sch-card">
         <div className="nf-row2">
           <label className="nf-field">
-            <span className="nf-label">Erreichte Punkte</span>
-            <input className="nf-input nf-input-lg" inputMode="decimal" value={got} placeholder="z. B. 42,5" onChange={(e) => setGot(e.target.value)} />
+            <span className="nf-label">Erreicht</span>
+            <input className="nf-input nf-input-lg" inputMode="decimal" value={got} placeholder="42,5" onChange={(e) => setGot(e.target.value)} />
           </label>
           <label className="nf-field">
             <span className="nf-label">Maximal</span>
             <input className="nf-input nf-input-lg" inputMode="decimal" value={max} onChange={(e) => setMax(e.target.value)} />
           </label>
         </div>
-        <div className="tabs nf-tabs">
-          <button type="button" className={`tab ${key === 'kmk' ? 'active' : ''}`} onClick={() => setKey('kmk')}>
-            Oberstufe (KMK)
-          </button>
-          <button type="button" className={`tab ${key === 'ihk' ? 'active' : ''}`} onClick={() => setKey('ihk')}>
-            Noten 1–6 (IHK)
-          </button>
-        </div>
+        <Seg<'kmk' | 'ihk'>
+          value={key}
+          onChange={setKey}
+          items={[
+            { value: 'ihk', label: 'Noten 1–6' },
+            { value: 'kmk', label: 'Punkte 0–15' },
+          ]}
+        />
         {pct != null && (
-          <div className="nf-big">
-            <span className="nf-big-num" style={{ color: key === 'kmk' ? tone(pts, 'punkte') : tone(ihk, 'noten') }}>
-              {key === 'kmk' ? `${pts} P` : ihk}
+          <div className="sch-avg">
+            <span className="sch-avg-num" style={{ color: key === 'kmk' ? tone(pts, 'punkte') : tone(ihk, 'noten') }}>
+              {key === 'kmk' ? pts : ihk}
             </span>
-            <span className="nf-big-word">
-              {comma(pct, 1)} % · {key === 'kmk' ? `Note ${pointsLabel(pts as number)} · ${word(pts as number, 'punkte')}` : word(ihk as number, 'noten')}
+            <span className="sch-avg-label">
+              {comma(pct, 1)} %
+              <br />
+              <em>{key === 'kmk' ? `${pointsLabel(pts as number)} · ${word(pts as number, 'punkte')}` : word(ihk as number, 'noten')}</em>
             </span>
           </div>
         )}
-        {got && !ok && <p className="nf-warn small">Bitte gültige Punkte eingeben (0 bis Maximum).</p>}
+        {got && !ok && <p className="nf-warn">Bitte gültige Punkte eingeben.</p>}
       </section>
-      <section className="card">
-        <h3>Notenschlüssel für {Number.isFinite(m) && m > 0 ? comma(m, Number.isInteger(m) ? 0 : 1) : '–'} Punkte</h3>
+      <section className="sch-card">
+        <h3 className="sch-card-title">Schlüssel für {Number.isFinite(m) && m > 0 ? comma(m, Number.isInteger(m) ? 0 : 1) : '–'} Punkte</h3>
         <div className="nf-key">
           {key === 'kmk'
             ? KMK_KEY.map((minPct, i) => (
                 <div key={i} className={`nf-key-row ${pts === 15 - i ? 'on' : ''}`}>
-                  <b style={{ color: tone(15 - i, 'punkte') }}>{15 - i} P</b>
+                  <b style={{ color: tone(15 - i, 'punkte') }}>{15 - i}</b>
                   <span>{pointsLabel(15 - i)}</span>
                   <span>ab {minPct} %</span>
                   <span>ab {need(minPct) != null ? comma(need(minPct) as number, 1) : '–'}</span>
@@ -278,7 +216,7 @@ function Klausur() {
                 </div>
               ))}
         </div>
-        <p className="muted small">Schlüssel können je nach Schule abweichen – im Zweifel gilt der deiner Lehrkraft.</p>
+        <p className="sch-hint">Schlüssel können je nach Schule abweichen.</p>
       </section>
     </div>
   )
@@ -286,14 +224,14 @@ function Klausur() {
 
 function Tabelle() {
   return (
-    <section className="card">
+    <section className="sch-card">
       <div className="nf-table" role="table" aria-label="Punkte in Noten">
         <div className="nf-tr nf-th" role="row">
-          <span role="columnheader">Punkte</span>
-          <span role="columnheader">Note</span>
-          <span role="columnheader">Dezimal</span>
-          <span role="columnheader">Bewertung</span>
-          <span role="columnheader">ab %</span>
+          <span>Punkte</span>
+          <span>Note</span>
+          <span>Dezimal</span>
+          <span>Bewertung</span>
+          <span>ab %</span>
         </div>
         {Array.from({ length: 16 }, (_, i) => 15 - i).map((p) => (
           <div key={p} className="nf-tr" role="row">
@@ -305,7 +243,7 @@ function Tabelle() {
           </div>
         ))}
       </div>
-      <p className="muted small">Umrechnung: Note = (17 − Punkte) ÷ 3. 0 Punkte entsprechen der 6.</p>
+      <p className="sch-hint">Note = (17 − Punkte) ÷ 3. 0 Punkte entsprechen der 6.</p>
     </section>
   )
 }
@@ -326,31 +264,34 @@ function Abi() {
     return { goal, min }
   })
   return (
-    <div className="two-col">
-      <section className="card">
+    <div className="sch-two">
+      <section className="sch-card">
         <label className="nf-field">
           <span className="nf-label">Gesamtpunktzahl (300–900)</span>
-          <input className="nf-input nf-input-lg" inputMode="numeric" value={p} placeholder="z. B. 612" onChange={(e) => setP(e.target.value.replace(/\D/g, '').slice(0, 3))} />
+          <input className="nf-input nf-input-lg" inputMode="numeric" value={p} placeholder="612" onChange={(e) => setP(e.target.value.replace(/\D/g, '').slice(0, 3))} />
         </label>
         {p &&
           (n != null ? (
-            <div className="nf-big">
-              <span className="nf-big-label">Abi</span>
-              <span className="nf-big-num" style={{ color: tone(n, 'komma') }}>
+            <div className="sch-avg">
+              <span className="sch-avg-num" style={{ color: tone(n, 'komma') }}>
                 {comma(n, 1)}
               </span>
-              <span className="nf-big-word">bestanden</span>
+              <span className="sch-avg-label">
+                Abiturnote
+                <br />
+                <em>bestanden</em>
+              </span>
             </div>
           ) : (
             <p className="nf-warn">{pts < 300 ? 'Unter 300 Punkten ist das Abitur nicht bestanden.' : 'Maximal 900 Punkte möglich.'}</p>
           ))}
-        <p className="muted small">Formel der KMK: Note = 17/3 − Punkte/180, auf eine Nachkommastelle abgeschnitten. Ab 823 Punkten gibt es die 1,0. Zum Bestehen gelten zusätzlich Mindestbedingungen deines Bundeslandes.</p>
+        <p className="sch-hint">KMK-Formel: 17/3 − Punkte/180, auf eine Nachkommastelle abgeschnitten. Ab 823 Punkten gibt es die 1,0.</p>
       </section>
-      <section className="card">
-        <h3>So viele Punkte brauchst du</h3>
+      <section className="sch-card">
+        <h3 className="sch-card-title">So viele Punkte brauchst du</h3>
         <div className="nf-key two">
           {steps.map((s) => (
-            <div key={s.goal} className={`nf-key-row ${n != null && n <= s.goal && (s.goal === 1 || n > s.goal - 0.5) ? 'on' : ''}`}>
+            <div key={s.goal} className="nf-key-row">
               <b style={{ color: tone(s.goal, 'komma') }}>{comma(s.goal, 1)}</b>
               <span>ab {s.min ?? '–'} Punkten</span>
             </div>
@@ -370,71 +311,65 @@ export function Statistik() {
   const subIds = new Set(pc.subjects.map((x) => x.sub.id))
   const grades = st.grades.filter((g) => subIds.has(g.subjectId))
   const timeline = overallTimeline(st)
-  const ranked = pc.subjects.filter((x) => x.calc.avg != null).sort((a, b) => (sys === 'punkte' ? (b.calc.avg as number) - (a.calc.avg as number) : (a.calc.avg as number) - (b.calc.avg as number)))
+  const ranked = pc.subjects
+    .filter((x) => x.calc.avg != null)
+    .sort((a, b) => (sys === 'punkte' ? (b.calc.avg as number) - (a.calc.avg as number) : (a.calc.avg as number) - (b.calc.avg as number)))
   const dist = [1, 2, 3, 4, 5, 6].map((n) => ({ n, c: grades.filter((g) => Math.min(6, Math.max(1, Math.round(asNote(g.value, sys)))) === n).length }))
   const maxD = Math.max(1, ...dist.map((d) => d.c))
-  const byCat = new Map<string, { sum: number; n: number }>()
-  for (const x of pc.subjects)
-    for (const c of x.calc.cats)
-      if (c.avg != null) {
-        const k = c.cat.name
-        const e = byCat.get(k) ?? { sum: 0, n: 0 }
-        byCat.set(k, { sum: e.sum + c.avg, n: e.n + 1 })
-      }
+  const kinds = KINDS.map((k) => {
+    const gs = grades.filter((g) => g.kind === k)
+    return { k, n: gs.length, avg: gs.length ? gs.reduce((s, g) => s + g.value, 0) / gs.length : null }
+  }).filter((x) => x.n)
   const periods = st.periods.map((p) => ({ p, v: calcPeriod(st, p.id).overall })).filter((x) => x.v != null)
-  const bestGrade = grades.length ? grades.reduce((a, b) => ((sys === 'punkte' ? b.value > a.value : b.value < a.value) ? b : a)) : null
   const range = (v: number) => (sys === 'punkte' ? v / 15 : (6 - v) / 5)
 
   if (!grades.length)
     return (
-      <div className="page noten-page">
-        <Head title="Statistik" />
-        <div className="card center-card">
-          <Icon name="chart" size={28} />
-          <p className="muted">Sobald du Noten einträgst, siehst du hier Verlauf, Verteilung und Fächervergleich.</p>
-        </div>
+      <div className="page sch-page">
+        <Head eyebrow="Statistik" title="Noch leer" />
+        <p className="sch-empty">Sobald du Noten einträgst, siehst du hier Verlauf, Verteilung und Fächervergleich.</p>
       </div>
     )
 
   return (
-    <div className="page noten-page">
-      <Head title="Statistik" sub={pc.period.name} />
-      <section className="nf-kpis">
-        <div className="card nf-kpi">
-          <span className="muted small">Gesamtschnitt</span>
-          <b style={{ color: tone(pc.overall, sys) }}>{avgText(pc.overall, sys)}</b>
+    <div className="page sch-page">
+      <Head eyebrow="Statistik" title={pc.period.name} />
+      <section className="sch-stats">
+        <div>
+          <span className="sch-stat-num" style={{ color: tone(pc.overall, sys) }}>
+            {avgText(pc.overall, sys)}
+          </span>
+          <span className="sch-num-label">Durchschnitt</span>
         </div>
-        <div className="card nf-kpi">
-          <span className="muted small">Noten</span>
-          <b>{grades.length}</b>
+        <div>
+          <span className="sch-stat-num">{grades.length}</span>
+          <span className="sch-num-label">Noten</span>
         </div>
-        <div className="card nf-kpi">
-          <span className="muted small">Beste Note</span>
-          <b style={{ color: tone(bestGrade?.value ?? null, sys) }}>{bestGrade ? label(bestGrade.value, sys, st.settings.tendency) : '–'}</b>
+        <div>
+          <span className="sch-stat-num sch-stat-text">{ranked[0]?.sub.name ?? '–'}</span>
+          <span className="sch-num-label">Stärkstes Fach</span>
         </div>
-        <div className="card nf-kpi">
-          <span className="muted small">Sorgenfach</span>
-          <b className="nf-kpi-text">{ranked.length > 1 ? ranked[ranked.length - 1].sub.name : '–'}</b>
+        <div>
+          <span className="sch-stat-num sch-stat-text">{ranked.length > 1 ? ranked[ranked.length - 1].sub.name : '–'}</span>
+          <span className="sch-num-label">Aufpassen bei</span>
         </div>
       </section>
 
       {timeline.length > 1 && (
-        <section className="card">
-          <h3 className="card-title">
-            <Icon name="chart" size={18} /> Verlauf des Schnitts
-          </h3>
+        <section className="sch-card">
+          <h3 className="sch-card-title">Verlauf</h3>
           <LineChart points={timeline} system={sys} />
         </section>
       )}
 
-      <div className="two-col">
-        <section className="card">
-          <h3 className="card-title">Fächer im Vergleich</h3>
+      <div className="sch-two">
+        <section className="sch-card">
+          <h3 className="sch-card-title">Fächer</h3>
           <div className="nf-hbars">
             {ranked.map(({ sub, calc }) => (
               <a key={sub.id} className="nf-hbar" href={nhref('fach', sub.id)}>
                 <span className="nf-hbar-name">{sub.name}</span>
-                <span className="nf-bar">
+                <span className="sch-bar">
                   <span style={{ width: `${Math.max(4, range(calc.avg as number) * 100)}%`, background: SUBJECT_COLORS[sub.color] }} />
                 </span>
                 <b style={{ color: tone(calc.avg, sys) }}>{avgText(calc.avg, sys)}</b>
@@ -442,8 +377,8 @@ export function Statistik() {
             ))}
           </div>
         </section>
-        <section className="card">
-          <h3 className="card-title">Verteilung</h3>
+        <section className="sch-card">
+          <h3 className="sch-card-title">Verteilung</h3>
           <div className="nf-dist">
             {dist.map((d) => (
               <div key={d.n} className="nf-dist-col">
@@ -453,12 +388,16 @@ export function Statistik() {
               </div>
             ))}
           </div>
-          {byCat.size > 1 && (
-            <div className="nf-catcmp">
-              {[...byCat.entries()].map(([k, v]) => (
-                <span key={k} className="chip">
-                  {k}: <b style={{ color: tone(v.sum / v.n, sys) }}>Ø {avgText(v.sum / v.n, sys)}</b>
-                </span>
+          {kinds.length > 0 && (
+            <div className="sch-kinds">
+              {kinds.map((k) => (
+                <div key={k.k} className="sch-kind">
+                  <span className="sch-kind-name">{k.k}</span>
+                  <span className="sch-kind-avg" style={{ color: tone(k.avg, sys) }}>
+                    {avgText(k.avg, sys)}
+                  </span>
+                  <span className="sch-kind-n">{k.n} {k.n === 1 ? 'Note' : 'Noten'}</span>
+                </div>
               ))}
             </div>
           )}
@@ -466,13 +405,13 @@ export function Statistik() {
       </div>
 
       {periods.length > 1 && (
-        <section className="card">
-          <h3 className="card-title">Halbjahre</h3>
+        <section className="sch-card">
+          <h3 className="sch-card-title">Halbjahre</h3>
           <div className="nf-hbars">
             {periods.map(({ p, v }) => (
               <div key={p.id} className="nf-hbar">
                 <span className="nf-hbar-name">{p.name}</span>
-                <span className="nf-bar">
+                <span className="sch-bar">
                   <span style={{ width: `${Math.max(4, (p.system === 'punkte' ? (v as number) / 15 : (6 - (v as number)) / 5) * 100)}%`, background: tone(v, p.system) }} />
                 </span>
                 <b>{avgText(v, p.system)}</b>
@@ -488,7 +427,7 @@ export function Statistik() {
 function LineChart({ points, system }: { points: { date: string; value: number }[]; system: System }) {
   const W = 640
   const H = 200
-  const P = { l: 34, r: 12, t: 12, b: 26 }
+  const P = { l: 36, r: 12, t: 14, b: 28 }
   const vals = points.map((p) => p.value)
   let lo = Math.min(...vals)
   let hi = Math.max(...vals)
@@ -496,7 +435,6 @@ function LineChart({ points, system }: { points: { date: string; value: number }
   lo = Math.max(system === 'punkte' ? 0 : 0.7, lo - pad)
   hi = Math.min(system === 'punkte' ? 15 : 6, hi + pad)
   const x = (i: number) => P.l + (i / Math.max(1, points.length - 1)) * (W - P.l - P.r)
-  // bessere Werte oben
   const y = (v: number) => {
     const q = (v - lo) / (hi - lo || 1)
     return P.t + (system === 'punkte' ? 1 - q : q) * (H - P.t - P.b)
@@ -509,22 +447,22 @@ function LineChart({ points, system }: { points: { date: string; value: number }
     <svg className="nf-line" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Verlauf von ${avgText(points[0].value, system)} auf ${avgText(last.value, system)}`}>
       <defs>
         <linearGradient id="nf-area" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="var(--accent)" stopOpacity="0.28" />
+          <stop offset="0" stopColor="var(--accent)" stopOpacity="0.18" />
           <stop offset="1" stopColor="var(--accent)" stopOpacity="0" />
         </linearGradient>
       </defs>
       {ticks.map((tv) => (
         <g key={tv}>
           <line x1={P.l} x2={W - P.r} y1={y(tv)} y2={y(tv)} className="nf-grid" />
-          <text x={P.l - 6} y={y(tv) + 4} className="nf-axis" textAnchor="end">
+          <text x={P.l - 8} y={y(tv) + 4} className="nf-axis" textAnchor="end">
             {comma(tv, 1)}
           </text>
         </g>
       ))}
       <path d={area} fill="url(#nf-area)" />
-      <path d={d} fill="none" stroke="var(--accent)" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />
+      <path d={d} fill="none" stroke="var(--accent)" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
       {points.map((p, i) => (
-        <circle key={i} cx={x(i)} cy={y(p.value)} r={i === points.length - 1 ? 4.5 : 2.4} fill={i === points.length - 1 ? tone(p.value, system) : 'var(--accent)'} />
+        <circle key={i} cx={x(i)} cy={y(p.value)} r={i === points.length - 1 ? 4 : 2} fill={i === points.length - 1 ? tone(p.value, system) : 'var(--accent)'} />
       ))}
       <text x={P.l} y={H - 6} className="nf-axis">
         {dateText(points[0].date)}
@@ -536,9 +474,9 @@ function LineChart({ points, system }: { points: { date: string; value: number }
   )
 }
 
-/* ================= Einstellungen ================= */
+/* ================= Mehr / Einstellungen ================= */
 
-export function NotenEinstellungen() {
+export function Mehr() {
   const st = useNoten()
   const fileRef = useRef<HTMLInputElement>(null)
   const [name, setName] = useState('')
@@ -547,13 +485,16 @@ export function NotenEinstellungen() {
   const [msg, setMsg] = useState('')
   const [confirmReset, setConfirmReset] = useState(false)
   const [delPeriod, setDelPeriod] = useState<string | null>(null)
+  const w = st.settings.weights
+
+  const setWeight = (k: Kind, v: number) => noten.setSettings({ weights: { ...w, [k]: Math.max(0.5, Math.min(5, v)) } })
 
   const exportFile = () => {
     const blob = new Blob([noten.exportJson()], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `parlix-noten-${new Date().toISOString().slice(0, 10)}.json`
+    a.download = `parlix-schule-${new Date().toISOString().slice(0, 10)}.json`
     document.body.appendChild(a)
     a.click()
     a.remove()
@@ -562,35 +503,61 @@ export function NotenEinstellungen() {
   }
 
   return (
-    <div className="page noten-page">
-      <Head title="Einstellungen" sub="Halbjahre, Notensystem, Rundung und Datensicherung." />
+    <div className="page sch-page">
+      <Head eyebrow="Mehr" title="Einstellungen" />
 
-      <section className="card">
-        <h2 className="card-title">
-          <Icon name="layers" size={20} /> Halbjahre
-        </h2>
-        <div className="nf-periods">
+      <section className="sch-section">
+        <div className="sch-section-head">
+          <h2>Schule</h2>
+        </div>
+        <SchoolCard compact />
+      </section>
+
+      <section className="sch-section">
+        <div className="sch-section-head">
+          <h2>Gewichtung</h2>
+        </div>
+        <div className="sch-card compact">
+          {KINDS.map((k) => (
+            <div key={k} className="sch-weight">
+              <span>{k}</span>
+              <div className="sch-stepper">
+                <button type="button" aria-label={`${k} weniger`} onClick={() => setWeight(k, w[k] - 0.5)}>
+                  −
+                </button>
+                <b>×{String(w[k]).replace('.', ',')}</b>
+                <button type="button" aria-label={`${k} mehr`} onClick={() => setWeight(k, w[k] + 0.5)}>
+                  +
+                </button>
+              </div>
+            </div>
+          ))}
+          {KINDS.some((k) => w[k] !== DEFAULT_WEIGHTS[k]) && (
+            <button type="button" className="nf-link" onClick={() => noten.setSettings({ weights: { ...DEFAULT_WEIGHTS } })}>
+              Zurücksetzen (Schulaufgabe ×2, Rest ×1)
+            </button>
+          )}
+        </div>
+      </section>
+
+      <section className="sch-section">
+        <div className="sch-section-head">
+          <h2>Halbjahre</h2>
+        </div>
+        <div className="sch-card compact">
           {st.periods.map((p) => {
             const hasGrades = st.grades.some((g) => st.subjects.some((s) => s.id === g.subjectId && s.periodId === p.id))
-            const n = st.subjects.filter((s) => s.periodId === p.id).length
             return (
               <div key={p.id} className={`nf-period ${p.id === st.activePeriod ? 'on' : ''}`}>
                 <input className="nf-input" value={p.name} aria-label="Name des Halbjahrs" onChange={(e) => noten.savePeriod({ ...p, name: e.target.value })} />
-                <select
-                  className="nf-input"
-                  value={p.system}
-                  disabled={hasGrades}
-                  title={hasGrades ? 'Das Notensystem ist fest, sobald Noten eingetragen sind.' : undefined}
-                  onChange={(e) => noten.savePeriod({ ...p, system: e.target.value as System })}
-                >
+                <select className="nf-input" value={p.system} disabled={hasGrades} onChange={(e) => noten.savePeriod({ ...p, system: e.target.value as System })}>
                   {(['noten', 'punkte', 'komma'] as const).map((s) => (
                     <option key={s} value={s}>
                       {SYSTEM_LABEL[s]}
                     </option>
                   ))}
                 </select>
-                <span className="muted small">{n} Fächer</span>
-                <div className="row-gap">
+                <div className="sch-actions">
                   {p.id === st.activePeriod ? (
                     <span className="nf-pill">aktiv</span>
                   ) : (
@@ -608,10 +575,10 @@ export function NotenEinstellungen() {
                           setDelPeriod(null)
                         }}
                       >
-                        Mit allen Noten löschen?
+                        Mit Noten löschen?
                       </button>
                     ) : (
-                      <button type="button" className="icon-btn" aria-label={`${p.name} löschen`} onClick={() => setDelPeriod(p.id)}>
+                      <button type="button" className="sch-icon" aria-label={`${p.name} löschen`} onClick={() => setDelPeriod(p.id)}>
                         <Icon name="trash" size={16} />
                       </button>
                     ))}
@@ -619,135 +586,122 @@ export function NotenEinstellungen() {
               </div>
             )
           })}
-        </div>
-        <div className="nf-newperiod">
-          <h3>Neues Halbjahr</h3>
-          <div className="nf-row2">
-            <input className="nf-input" value={name} placeholder="z. B. 2. Halbjahr 2026/27" onChange={(e) => setName(e.target.value)} />
-            <select className="nf-input" value={sys} onChange={(e) => setSys(e.target.value as System)}>
-              {(['noten', 'punkte', 'komma'] as const).map((s) => (
-                <option key={s} value={s}>
-                  {SYSTEM_LABEL[s]}
-                </option>
-              ))}
-            </select>
-          </div>
-          <label className="setting">
-            <span>Fächer und Gewichtung vom aktuellen Halbjahr übernehmen</span>
-            <input type="checkbox" checked={copy} onChange={(e) => setCopy(e.target.checked)} />
-          </label>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => {
-              noten.addPeriod(name, sys, copy ? st.activePeriod : null)
-              setName('')
-              setMsg('Neues Halbjahr angelegt und geöffnet.')
-            }}
-          >
-            <Icon name="plus" size={18} /> Halbjahr anlegen
-          </button>
-        </div>
-      </section>
-
-      <section className="card">
-        <h2 className="card-title">
-          <Icon name="calc" size={20} /> Berechnung
-        </h2>
-        <div className="nf-field">
-          <span className="nf-label">Wert von + und − (Noten 1–6)</span>
-          <div className="tabs nf-tabs">
-            <button type="button" className={`tab ${st.settings.tendency === 0.25 ? 'active' : ''}`} onClick={() => noten.setSettings({ tendency: 0.25 })}>
-              ± 0,25 (2+ = 1,75)
-            </button>
-            <button type="button" className={`tab ${st.settings.tendency === 0.33 ? 'active' : ''}`} onClick={() => noten.setSettings({ tendency: 0.33 })}>
-              ± 0,33 (2+ = 1,67)
-            </button>
-          </div>
-          <span className="nf-hint">Gilt für neue Noten; bereits eingetragene behalten ihren Wert.</span>
-        </div>
-        <div className="nf-field">
-          <span className="nf-label">Genau x,5 im Zeugnis (Noten 1–6)</span>
-          <div className="tabs nf-tabs">
-            <button type="button" className={`tab ${st.settings.half === 'worse' ? 'active' : ''}`} onClick={() => noten.setSettings({ half: 'worse' })}>
-              2,5 → 3
-            </button>
-            <button type="button" className={`tab ${st.settings.half === 'better' ? 'active' : ''}`} onClick={() => noten.setSettings({ half: 'better' })}>
-              2,5 → 2 (für dich)
-            </button>
-          </div>
-          <span className="nf-hint">Punkte werden immer ab x,5 aufgerundet.</span>
-        </div>
-        <div className="nf-field">
-          <span className="nf-label">Gesamtschnitt</span>
-          <div className="tabs nf-tabs">
-            <button type="button" className={`tab ${st.settings.overall === 'rounded' ? 'active' : ''}`} onClick={() => noten.setSettings({ overall: 'rounded' })}>
-              aus Zeugnisnoten
-            </button>
-            <button type="button" className={`tab ${st.settings.overall === 'exact' ? 'active' : ''}`} onClick={() => noten.setSettings({ overall: 'exact' })}>
-              genaue Fachschnitte
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <section className="card">
-        <h2 className="card-title">
-          <Icon name="download" size={20} /> Daten
-        </h2>
-        <p className="muted small">Deine Noten bleiben nur auf diesem Gerät. Mit einer Sicherung kannst du sie auf ein anderes Gerät mitnehmen.</p>
-        <div className="row-gap wrap">
-          <button type="button" className="btn btn-ghost" onClick={exportFile}>
-            <Icon name="download" size={16} /> Sicherung speichern
-          </button>
-          <button type="button" className="btn btn-ghost" onClick={() => fileRef.current?.click()}>
-            <Icon name="upload" size={16} /> Sicherung laden
-          </button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="application/json,.json"
-            hidden
-            onChange={async (e) => {
-              const f = e.target.files?.[0]
-              if (!f) return
-              const ok = noten.importJson(await f.text())
-              setMsg(ok ? 'Sicherung geladen.' : 'Diese Datei ist keine gültige Parlix-Notensicherung.')
-              e.target.value = ''
-            }}
-          />
-          {confirmReset ? (
+          <div className="nf-newperiod">
+            <span className="nf-label">Neues Halbjahr</span>
+            <div className="nf-row2">
+              <input className="nf-input" value={name} placeholder="z. B. 2. Halbjahr 2026/27" onChange={(e) => setName(e.target.value)} />
+              <select className="nf-input" value={sys} onChange={(e) => setSys(e.target.value as System)}>
+                {(['noten', 'punkte', 'komma'] as const).map((s) => (
+                  <option key={s} value={s}>
+                    {SYSTEM_LABEL[s]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <label className="sch-toggle">
+              <span>Fächer übernehmen</span>
+              <input type="checkbox" checked={copy} onChange={(e) => setCopy(e.target.checked)} />
+            </label>
             <button
               type="button"
-              className="btn btn-ghost nf-danger"
+              className="btn btn-ghost"
               onClick={() => {
-                noten.reset()
-                setConfirmReset(false)
-                setMsg('Alle Noten wurden gelöscht.')
+                noten.addPeriod(name, sys, copy ? st.activePeriod : null)
+                setName('')
+                setMsg('Neues Halbjahr angelegt.')
               }}
             >
-              Wirklich alles löschen?
+              <Icon name="plus" size={16} /> Anlegen
             </button>
-          ) : (
-            <button type="button" className="btn btn-ghost nf-danger" onClick={() => setConfirmReset(true)}>
-              <Icon name="trash" size={16} /> Alles löschen
-            </button>
-          )}
+          </div>
         </div>
-        {msg && (
-          <p className="nf-msg" role="status">
-            {msg}
-          </p>
-        )}
       </section>
 
-      <section className="card">
-        <button type="button" className="btn btn-ghost" onClick={() => window.dispatchEvent(new Event('parlix:lock'))}>
-          <Icon name="lock" size={16} /> App sperren
-        </button>
+      <section className="sch-section">
+        <div className="sch-section-head">
+          <h2>Berechnung</h2>
+        </div>
+        <div className="sch-card compact">
+          <div className="nf-field">
+            <span className="nf-label">Plus und Minus</span>
+            <Seg<number>
+              value={st.settings.tendency}
+              onChange={(v) => noten.setSettings({ tendency: v })}
+              items={[
+                { value: 0.25, label: '2+ = 1,75' },
+                { value: 0.33, label: '2+ = 1,67' },
+              ]}
+            />
+          </div>
+          <div className="nf-field">
+            <span className="nf-label">Genau x,5 im Zeugnis</span>
+            <Seg<'worse' | 'better'>
+              value={st.settings.half}
+              onChange={(v) => noten.setSettings({ half: v })}
+              items={[
+                { value: 'worse', label: '2,5 → 3' },
+                { value: 'better', label: '2,5 → 2' },
+              ]}
+            />
+          </div>
+        </div>
       </section>
+
+      <section className="sch-section">
+        <div className="sch-section-head">
+          <h2>Daten</h2>
+        </div>
+        <div className="sch-card compact">
+          <p className="sch-hint">Alles bleibt nur auf diesem Gerät. Mit einer Sicherung nimmst du es auf ein anderes Gerät mit.</p>
+          <div className="sch-actions">
+            <button type="button" className="btn btn-ghost" onClick={exportFile}>
+              <Icon name="download" size={16} /> Sichern
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={() => fileRef.current?.click()}>
+              <Icon name="upload" size={16} /> Laden
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="application/json,.json"
+              hidden
+              onChange={async (e) => {
+                const f = e.target.files?.[0]
+                if (!f) return
+                const ok = noten.importJson(await f.text())
+                setMsg(ok ? 'Sicherung geladen.' : 'Diese Datei ist keine gültige Parlix-Sicherung.')
+                e.target.value = ''
+              }}
+            />
+            {confirmReset ? (
+              <button
+                type="button"
+                className="btn btn-ghost nf-danger"
+                onClick={() => {
+                  noten.reset()
+                  setConfirmReset(false)
+                  setMsg('Alles gelöscht.')
+                }}
+              >
+                Wirklich alles löschen?
+              </button>
+            ) : (
+              <button type="button" className="btn btn-ghost nf-danger" onClick={() => setConfirmReset(true)}>
+                <Icon name="trash" size={16} /> Alles löschen
+              </button>
+            )}
+          </div>
+          {msg && (
+            <p className="nf-msg" role="status">
+              {msg}
+            </p>
+          )}
+        </div>
+      </section>
+
+      <button type="button" className="btn btn-ghost sch-lock" onClick={() => window.dispatchEvent(new Event('parlix:lock'))}>
+        <Icon name="lock" size={16} /> App sperren
+      </button>
     </div>
   )
 }
-
-

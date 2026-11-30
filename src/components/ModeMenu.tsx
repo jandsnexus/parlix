@@ -1,18 +1,25 @@
 import { useEffect, useRef, useState } from 'react'
+import type React from 'react'
 import { Icon } from './Icon'
-import { avgText, calcPeriod, useNoten } from '../lib/noten'
+import { avgText, calcPeriod, schoolLine, useNoten } from '../lib/noten'
+import { startMorph } from './Morph'
 import { href, nhref } from '../lib/router'
 
 interface Anchor {
   x: number
   y: number
+  /** halbe Kantenlänge des Elements */
   r: number
+  /** sichtbarer Kugelradius */
+  vr: number
 }
 
 /** Öffnet das Bereichs-Menü an der angetippten Kugel */
 export function openModes(el: Element | null) {
   const b = el?.getBoundingClientRect()
-  const detail: Anchor = b ? { x: b.left + b.width / 2, y: b.top + b.height / 2, r: Math.min(b.width, b.height) / 2 } : { x: 40, y: 40, r: 18 }
+  const frac = el?.classList.contains('brand-orb') ? 0.44 : 0.34
+  const size = b ? Math.min(b.width, b.height) : 36
+  const detail: Anchor = b ? { x: b.left + b.width / 2, y: b.top + b.height / 2, r: size / 2, vr: size * frac } : { x: 40, y: 40, r: 18, vr: 16 }
   window.dispatchEvent(new CustomEvent<Anchor>('parlix:modes', { detail }))
 }
 
@@ -58,6 +65,14 @@ export function ModeMenu({ area }: { area: 'lang' | 'noten' }) {
 
   if (!anchor) return null
 
+  const go = (e: React.MouseEvent, to: 'lang' | 'noten', target: string) => {
+    if (to === area) return
+    e.preventDefault()
+    const a = anchor
+    setAnchor(null)
+    startMorph({ x: a.x, y: a.y, r: a.vr, to, href: target })
+  }
+
   const vw = window.innerWidth
   const vh = window.innerHeight
   const w = Math.min(W, vw - 24)
@@ -80,7 +95,7 @@ export function ModeMenu({ area }: { area: 'lang' | 'noten' }) {
         onClick={(e) => e.stopPropagation()}
       >
         <p className="mode-eyebrow">Parlix · Bereich</p>
-        <a className={`mode-tile mode-lang ${area === 'lang' ? 'is-current' : ''}`} href={href({})}>
+        <a className={`mode-tile mode-lang ${area === 'lang' ? 'is-current' : ''}`} href={href({})} onClick={(e) => go(e, 'lang', href({}))}>
           <span className="mode-ico">
             <Icon name="globe" size={22} />
           </span>
@@ -92,14 +107,14 @@ export function ModeMenu({ area }: { area: 'lang' | 'noten' }) {
           </span>
           {area === 'lang' ? <span className="mode-here">aktiv</span> : <Icon name="next" size={18} />}
         </a>
-        <a className={`mode-tile mode-noten ${area === 'noten' ? 'is-current' : ''}`} href={nhref()}>
+        <a className={`mode-tile mode-noten ${area === 'noten' ? 'is-current' : ''}`} href={nhref()} onClick={(e) => go(e, 'noten', nhref())}>
           <span className="mode-ico">
             <Icon name="grade" size={22} />
           </span>
           <span className="mode-text">
-            <strong>Noten</strong>
+            <strong>Schule</strong>
             <span className="mode-sub">
-              {pc.subjects.length ? `Ø ${avgText(pc.overall, pc.period.system)} · ${pc.subjects.length} Fächer · ${pc.period.name}` : 'Fächer, Noten, Schnitt & Zielrechner'}
+              {[schoolLine(st.school), pc.overall != null ? `Ø ${avgText(pc.overall, pc.period.system)}` : ''].filter(Boolean).join(' · ') || 'Noten · Kalender · Praktikum'}
             </span>
           </span>
           {area === 'noten' ? <span className="mode-here">aktiv</span> : <Icon name="next" size={18} />}

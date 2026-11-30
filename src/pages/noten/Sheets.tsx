@@ -1,22 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Icon } from '../../components/Icon'
-import type { Exam, Grade, Subject, System } from '../../lib/noten'
-import {
-  KINDS,
-  SUBJECT_COLORS,
-  SUBJECT_PRESETS,
-  WEIGHT_TEMPLATES,
-  avgText,
-  calcSubject,
-  categoryFor,
-  gradesOf,
-  finalText,
-  noten,
-  options,
-  tone,
-  useNoten,
-} from '../../lib/noten'
+import type { Exam, Grade, Kind, PraktikumBlock, PraktikumEntry, PraktikumGrade, Subject, System } from '../../lib/noten'
+import { EXAM_KINDS, KINDS, SUBJECT_COLORS, SUBJECT_PRESETS, avgText, calcSubject, finalText, gradesOf, noten, options, tone, useNoten } from '../../lib/noten'
 import { todayStr, uid } from '../../lib/util'
 
 /* ---------------- Grundgerüst: Bottom-Sheet / Dialog ---------------- */
@@ -26,14 +12,14 @@ export function Sheet({ title, onClose, children, footer }: { title: string; onC
   const [out, setOut] = useState(false)
   const close = () => {
     setOut(true)
-    window.setTimeout(onClose, 200)
+    window.setTimeout(onClose, 220)
   }
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === 'Escape' && close()
     window.addEventListener('keydown', key)
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    ref.current?.querySelector<HTMLElement>('input, select, button.chip-btn')?.focus({ preventScroll: true })
+    ref.current?.focus({ preventScroll: true })
     return () => {
       window.removeEventListener('keydown', key)
       document.body.style.overflow = prev
@@ -42,11 +28,11 @@ export function Sheet({ title, onClose, children, footer }: { title: string; onC
   }, [])
   return (
     <div className={`sheet-layer ${out ? 'out' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div ref={ref} className="sheet" role="dialog" aria-modal="true" aria-label={title}>
+      <div ref={ref} tabIndex={-1} className="sheet" role="dialog" aria-modal="true" aria-label={title}>
         <div className="sheet-grip" aria-hidden="true" />
         <header className="sheet-head">
           <h2>{title}</h2>
-          <button type="button" className="icon-btn" aria-label="Schließen" onClick={close}>
+          <button type="button" className="sheet-x" aria-label="Schließen" onClick={close}>
             <Icon name="x" size={18} />
           </button>
         </header>
@@ -67,25 +53,29 @@ export function Field({ label: l, children, hint }: { label: string; children: R
   )
 }
 
+export function Seg<T extends string | number>({ value, items, onChange, label: aria }: { value: T; items: { value: T; label: ReactNode }[]; onChange: (v: T) => void; label?: string }) {
+  return (
+    <div className="nf-seg" role="radiogroup" aria-label={aria}>
+      {items.map((it) => (
+        <button key={String(it.value)} type="button" role="radio" aria-checked={value === it.value} className={value === it.value ? 'on' : ''} onClick={() => onChange(it.value)}>
+          {it.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 /** Notenauswahl als Raster */
 export function GradePicker({ system, t, value, onChange }: { system: System; t: number; value: number; onChange: (v: number) => void }) {
   const opts = options(system, t)
   const known = opts.some((o) => Math.abs(o.value - value) < 0.01)
   return (
     <div className="nf-grades-wrap">
-      <div className={`nf-grades sys-${system}`} role="radiogroup" aria-label="Note">
+      <div className="nf-grades" role="radiogroup" aria-label="Note">
         {opts.map((o) => {
           const on = Math.abs(o.value - value) < 0.01
           return (
-            <button
-              key={o.label}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              className={`nf-grade ${on ? 'on' : ''}`}
-              style={{ ['--gc' as string]: tone(o.value, system) }}
-              onClick={() => onChange(o.value)}
-            >
+            <button key={o.label} type="button" role="radio" aria-checked={on} className={`nf-grade ${on ? 'on' : ''}`} style={{ ['--gc' as string]: tone(o.value, system) }} onClick={() => onChange(o.value)}>
               {o.label}
             </button>
           )
@@ -113,29 +103,31 @@ export function GradePicker({ system, t, value, onChange }: { system: System; t:
   )
 }
 
-function WeightPicker({ value, onChange, steps = [0.5, 1, 2, 3] }: { value: number; onChange: (v: number) => void; steps?: number[] }) {
+function SubjectChips({ subs, value, onChange }: { subs: Subject[]; value: string; onChange: (s: Subject) => void }) {
   return (
-    <div className="nf-chips">
-      {steps.map((w) => (
-        <button key={w} type="button" className={`chip-btn ${value === w ? 'active' : ''}`} onClick={() => onChange(w)}>
-          ×{String(w).replace('.', ',')}
+    <div className="nf-chips nf-scroll">
+      {subs.map((s) => (
+        <button key={s.id} type="button" className={`nf-subchip ${s.id === value ? 'on' : ''}`} style={{ ['--sc' as string]: SUBJECT_COLORS[s.color] }} onClick={() => onChange(s)}>
+          <i />
+          {s.name}
         </button>
       ))}
-      <input
-        className="nf-num"
-        type="number"
-        inputMode="decimal"
-        min={0.1}
-        step={0.1}
-        aria-label="Eigenes Gewicht"
-        value={steps.includes(value) ? '' : value}
-        placeholder="eigenes"
-        onChange={(e) => {
-          const v = parseFloat(e.target.value.replace(',', '.'))
-          if (v > 0) onChange(v)
-        }}
-      />
     </div>
+  )
+}
+
+function DeleteButton({ onDelete, label = 'Löschen' }: { onDelete: () => void; label?: string }) {
+  const [sure, setSure] = useState(false)
+  return (
+    <button type="button" className="btn btn-ghost nf-danger" onClick={() => (sure ? onDelete() : setSure(true))}>
+      {sure ? (
+        'Sicher?'
+      ) : (
+        <>
+          <Icon name="trash" size={16} /> {label}
+        </>
+      )}
+    </button>
   )
 }
 
@@ -146,16 +138,16 @@ export function GradeSheet({ initial, examId, onClose }: { initial: Grade; examI
   const period = st.periods.find((p) => p.id === st.activePeriod)!
   const subs = st.subjects.filter((s) => s.periodId === period.id)
   const [g, setG] = useState<Grade>(initial)
-  const [catTouched, setCatTouched] = useState(st.grades.some((x) => x.id === initial.id))
   const sub = subs.find((s) => s.id === g.subjectId) ?? subs[0]
   const isEdit = st.grades.some((x) => x.id === initial.id)
-  const t = st.settings.tendency
+  const w = st.settings.weights
 
   const preview = useMemo(() => {
     if (!sub) return null
     const others = gradesOf(st, sub.id).filter((x) => x.id !== g.id)
-    const before = calcSubject({ ...sub, final: null }, others, st.settings.half, period.system)
-    const after = Number.isFinite(g.value) ? calcSubject({ ...sub, final: null }, [...others, g], st.settings.half, period.system) : null
+    const plain = { ...sub, final: null }
+    const before = calcSubject(plain, others, st.settings, period.system)
+    const after = Number.isFinite(g.value) ? calcSubject(plain, [...others, g], st.settings, period.system) : null
     return { before, after }
   }, [st, sub, g, period.system])
 
@@ -174,104 +166,68 @@ export function GradeSheet({ initial, examId, onClose }: { initial: Grade; examI
       footer={
         <>
           {isEdit && (
-            <button
-              type="button"
-              className="btn btn-ghost nf-danger"
-              onClick={() => {
+            <DeleteButton
+              onDelete={() => {
                 noten.removeGrade(g.id)
                 onClose()
               }}
-            >
-              <Icon name="trash" size={16} /> Löschen
-            </button>
+            />
           )}
           <button type="button" className="btn btn-primary grow" disabled={!Number.isFinite(g.value)} onClick={save}>
-            <Icon name="check" size={18} /> Speichern
+            Speichern
           </button>
         </>
       }
     >
       {subs.length > 1 && (
         <Field label="Fach">
-          <div className="nf-chips nf-scroll">
-            {subs.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                className={`nf-subchip ${s.id === sub.id ? 'on' : ''}`}
-                style={{ ['--sc' as string]: SUBJECT_COLORS[s.color] }}
-                onClick={() => setG({ ...g, subjectId: s.id, categoryId: categoryFor(s, g.kind) })}
-              >
-                {s.name}
-              </button>
-            ))}
-          </div>
+          <SubjectChips subs={subs} value={sub.id} onChange={(s) => setG({ ...g, subjectId: s.id })} />
         </Field>
       )}
 
+      <Field label="Art">
+        <Seg<Kind>
+          label="Art der Note"
+          value={g.kind}
+          onChange={(kind) => setG({ ...g, kind })}
+          items={KINDS.map((k) => ({
+            value: k,
+            label: (
+              <>
+                {k}
+                {w[k] !== 1 && <small> ×{String(w[k]).replace('.', ',')}</small>}
+              </>
+            ),
+          }))}
+        />
+      </Field>
+
       <Field label="Note">
-        <GradePicker system={period.system} t={t} value={g.value} onChange={(value) => setG({ ...g, value })} />
+        <GradePicker system={period.system} t={st.settings.tendency} value={g.value} onChange={(value) => setG({ ...g, value })} />
       </Field>
 
       {preview && (
         <div className="nf-preview">
-          <span>Fachschnitt</span>
-          <b style={{ color: tone(preview.before.avg, period.system) }}>{avgText(preview.before.avg, period.system)}</b>
-          <Icon name="next" size={16} />
-          <b style={{ color: tone(preview.after?.avg ?? null, period.system) }}>{preview.after ? avgText(preview.after.avg, period.system) : '…'}</b>
+          <span>Schnitt {sub.name}</span>
+          <span className="nf-preview-nums">
+            <b style={{ color: tone(preview.before.avg, period.system) }}>{avgText(preview.before.avg, period.system)}</b>
+            <Icon name="next" size={14} />
+            <b style={{ color: tone(preview.after?.avg ?? null, period.system) }}>{preview.after ? avgText(preview.after.avg, period.system) : '…'}</b>
+          </span>
           {preview.after?.final != null && <span className="nf-pill">Zeugnis {finalText(preview.after.final, period.system)}</span>}
         </div>
       )}
 
-      <Field label="Art">
-        <div className="nf-chips">
-          {KINDS.map((k) => (
-            <button
-              key={k}
-              type="button"
-              className={`chip-btn ${g.kind === k ? 'active' : ''}`}
-              onClick={() => setG({ ...g, kind: k, categoryId: catTouched ? g.categoryId : categoryFor(sub, k) })}
-            >
-              {k}
-            </button>
-          ))}
-        </div>
-      </Field>
-
-      {sub.categories.length > 1 && (
-        <Field label="Zählt zu">
-          <div className="tabs nf-tabs">
-            {sub.categories.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                className={`tab ${g.categoryId === c.id ? 'active' : ''}`}
-                onClick={() => {
-                  setCatTouched(true)
-                  setG({ ...g, categoryId: c.id })
-                }}
-              >
-                {c.name} · {Math.round(c.share)} %
-              </button>
-            ))}
-          </div>
-        </Field>
-      )}
-
-      <Field label="Gewicht innerhalb der Kategorie" hint="×2 zählt doppelt, ×0,5 halb.">
-        <WeightPicker value={g.weight} onChange={(weight) => setG({ ...g, weight })} />
-      </Field>
-
       <div className="nf-row2">
         <Field label="Datum">
-          <input className="nf-input" type="date" value={g.date} max="2100-12-31" onChange={(e) => setG({ ...g, date: e.target.value || todayStr() })} />
+          <input className="nf-input" type="date" value={g.date} onChange={(e) => setG({ ...g, date: e.target.value || todayStr() })} />
         </Field>
-        <Field label="Thema (optional)">
-          <input className="nf-input" value={g.title} placeholder="z. B. Bruchrechnung" onChange={(e) => setG({ ...g, title: e.target.value })} />
+        <Field label="Thema">
+          <input className="nf-input" value={g.title} placeholder="optional" onChange={(e) => setG({ ...g, title: e.target.value })} />
         </Field>
       </div>
-      <Field label="Notiz (optional)">
-        <textarea className="nf-input" rows={2} value={g.note} placeholder="z. B. Lehrer nochmal fragen" onChange={(e) => setG({ ...g, note: e.target.value })} />
+      <Field label="Notiz">
+        <textarea className="nf-input" rows={2} value={g.note} placeholder="optional" onChange={(e) => setG({ ...g, note: e.target.value })} />
       </Field>
     </Sheet>
   )
@@ -283,13 +239,8 @@ export function SubjectSheet({ initial, onClose, onDeleted }: { initial: Subject
   const st = useNoten()
   const period = st.periods.find((p) => p.id === initial.periodId) ?? st.periods[0]
   const [s, setS] = useState<Subject>(initial)
-  const [confirmDel, setConfirmDel] = useState(false)
   const isEdit = st.subjects.some((x) => x.id === initial.id)
-  const total = s.categories.reduce((a, c) => a + (c.share || 0), 0)
-  const opts = options(period.system === 'komma' ? 'komma' : period.system, st.settings.tendency).filter((o) => period.system !== 'noten' || Number.isInteger(o.value))
-  const valid = s.name.trim().length > 0 && s.categories.length > 0
-
-  const setCat = (id: string, p: Partial<{ name: string; share: number }>) => setS({ ...s, categories: s.categories.map((c) => (c.id === id ? { ...c, ...p } : c)) })
+  const opts = options(period.system, st.settings.tendency).filter((o) => period.system !== 'noten' || Number.isInteger(o.value))
 
   return (
     <Sheet
@@ -297,39 +248,30 @@ export function SubjectSheet({ initial, onClose, onDeleted }: { initial: Subject
       onClose={onClose}
       footer={
         <>
-          {isEdit &&
-            (confirmDel ? (
-              <button
-                type="button"
-                className="btn btn-ghost nf-danger"
-                onClick={() => {
-                  noten.removeSubject(s.id)
-                  onDeleted?.()
-                  onClose()
-                }}
-              >
-                Wirklich löschen?
-              </button>
-            ) : (
-              <button type="button" className="btn btn-ghost nf-danger" onClick={() => setConfirmDel(true)}>
-                <Icon name="trash" size={16} /> Fach löschen
-              </button>
-            ))}
+          {isEdit && (
+            <DeleteButton
+              onDelete={() => {
+                noten.removeSubject(s.id)
+                onDeleted?.()
+                onClose()
+              }}
+            />
+          )}
           <button
             type="button"
             className="btn btn-primary grow"
-            disabled={!valid}
+            disabled={!s.name.trim()}
             onClick={() => {
-              noten.saveSubject({ ...s, name: s.name.trim(), categories: s.categories.map((c) => ({ ...c, name: c.name.trim() || 'Kategorie' })) })
+              noten.saveSubject({ ...s, name: s.name.trim(), teacher: s.teacher.trim() })
               onClose()
             }}
           >
-            <Icon name="check" size={18} /> Speichern
+            Speichern
           </button>
         </>
       }
     >
-      <Field label="Name">
+      <Field label="Fach">
         <input className="nf-input" list="nf-presets" value={s.name} placeholder="z. B. Mathematik" onChange={(e) => setS({ ...s, name: e.target.value })} />
         <datalist id="nf-presets">
           {SUBJECT_PRESETS.map((p) => (
@@ -337,7 +279,9 @@ export function SubjectSheet({ initial, onClose, onDeleted }: { initial: Subject
           ))}
         </datalist>
       </Field>
-
+      <Field label="Lehrkraft">
+        <input className="nf-input" value={s.teacher} placeholder="optional, z. B. Frau Weber" onChange={(e) => setS({ ...s, teacher: e.target.value })} />
+      </Field>
       <Field label="Farbe">
         <div className="nf-swatches">
           {SUBJECT_COLORS.map((c, i) => (
@@ -345,89 +289,27 @@ export function SubjectSheet({ initial, onClose, onDeleted }: { initial: Subject
           ))}
         </div>
       </Field>
-
-      <Field label="Gewicht im Gesamtschnitt" hint="Hauptfach oder Leistungskurs zählt oft doppelt (×2).">
-        <WeightPicker value={s.weight} onChange={(weight) => setS({ ...s, weight })} steps={[1, 1.5, 2, 3]} />
-      </Field>
-
-      <Field
-        label="Zusammensetzung der Fachnote"
-        hint={
-          Math.abs(total - 100) > 0.5 ? (
-            <span className="nf-warn">Summe {Math.round(total)} % – Parlix rechnet die Anteile automatisch auf 100 % um.</span>
-          ) : (
-            'Kategorien ohne Noten werden einfach weggelassen.'
-          )
-        }
-      >
-        <div className="nf-chips">
-          {WEIGHT_TEMPLATES.map((tpl) => (
-            <button key={tpl.label} type="button" className="chip-btn" onClick={() => setS({ ...s, categories: noten.makeCats(tpl.cats) })}>
-              {tpl.label}
-            </button>
+      <Field label="Zeugnisnote" hint="Nur ausfüllen, wenn die Note feststeht – sonst rechnet Parlix sie aus.">
+        <select className="nf-input" value={s.final ?? ''} onChange={(e) => setS({ ...s, final: e.target.value === '' ? null : Number(e.target.value) })}>
+          <option value="">automatisch berechnen</option>
+          {opts.map((o) => (
+            <option key={o.label} value={o.value}>
+              {period.system === 'punkte' ? `${o.label} Punkte` : o.label}
+            </option>
           ))}
-        </div>
-        <div className="nf-cats">
-          {s.categories.map((c) => (
-            <div key={c.id} className="nf-cat">
-              <input className="nf-input" value={c.name} aria-label="Name der Kategorie" onChange={(e) => setCat(c.id, { name: e.target.value })} />
-              <label className="nf-share">
-                <input
-                  className="nf-input"
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  max={100}
-                  value={Math.round(c.share * 100) / 100}
-                  aria-label={`Anteil ${c.name}`}
-                  onChange={(e) => setCat(c.id, { share: Math.max(0, parseFloat(e.target.value.replace(',', '.')) || 0) })}
-                />
-                <span>%</span>
-              </label>
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label={`${c.name} entfernen`}
-                disabled={s.categories.length <= 1}
-                onClick={() => setS({ ...s, categories: s.categories.filter((x) => x.id !== c.id) })}
-              >
-                <Icon name="x" size={16} />
-              </button>
-            </div>
-          ))}
-          <button type="button" className="btn btn-ghost nf-add" onClick={() => setS({ ...s, categories: [...s.categories, { id: uid('c'), name: 'Neue Kategorie', share: 0 }] })}>
-            <Icon name="plus" size={16} /> Kategorie
-          </button>
-        </div>
+        </select>
       </Field>
-
-      <div className="nf-row2">
-        <Field label="Ziel im Zeugnis">
-          <select className="nf-input" value={s.target ?? ''} onChange={(e) => setS({ ...s, target: e.target.value === '' ? null : Number(e.target.value) })}>
-            <option value="">kein Ziel</option>
-            {opts.map((o) => (
-              <option key={o.label} value={o.value}>
-                {period.system === 'punkte' ? `${o.label} Punkte` : o.label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Zeugnisnote fest eintragen">
-          <select className="nf-input" value={s.final ?? ''} onChange={(e) => setS({ ...s, final: e.target.value === '' ? null : Number(e.target.value) })}>
-            <option value="">automatisch berechnen</option>
-            {opts.map((o) => (
-              <option key={o.label} value={o.value}>
-                {period.system === 'punkte' ? `${o.label} Punkte` : o.label}
-              </option>
-            ))}
-          </select>
-        </Field>
-      </div>
     </Sheet>
   )
 }
 
-/* ---------------- Prüfung planen ---------------- */
+/* ---------------- Termin planen ---------------- */
+
+export function newExam(sub: Subject, date?: string): Exam {
+  const d = new Date()
+  d.setDate(d.getDate() + 7)
+  return { id: uid('e'), subjectId: sub.id, date: date ?? todayStr(d), kind: 'Schulaufgabe', title: '', gradeId: null }
+}
 
 export function ExamSheet({ initial, onClose }: { initial: Exam; onClose: () => void }) {
   const st = useNoten()
@@ -438,21 +320,17 @@ export function ExamSheet({ initial, onClose }: { initial: Exam; onClose: () => 
   if (!sub) return null
   return (
     <Sheet
-      title={isEdit ? 'Termin bearbeiten' : 'Termin planen'}
+      title={isEdit ? 'Termin bearbeiten' : 'Neuer Termin'}
       onClose={onClose}
       footer={
         <>
           {isEdit && (
-            <button
-              type="button"
-              className="btn btn-ghost nf-danger"
-              onClick={() => {
+            <DeleteButton
+              onDelete={() => {
                 noten.removeExam(e.id)
                 onClose()
               }}
-            >
-              <Icon name="trash" size={16} /> Löschen
-            </button>
+            />
           )}
           <button
             type="button"
@@ -462,49 +340,204 @@ export function ExamSheet({ initial, onClose }: { initial: Exam; onClose: () => 
               onClose()
             }}
           >
-            <Icon name="check" size={18} /> Speichern
+            Speichern
           </button>
         </>
       }
     >
       <Field label="Fach">
-        <div className="nf-chips nf-scroll">
-          {subs.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              className={`nf-subchip ${s.id === sub.id ? 'on' : ''}`}
-              style={{ ['--sc' as string]: SUBJECT_COLORS[s.color] }}
-              onClick={() => setE({ ...e, subjectId: s.id, categoryId: categoryFor(s, e.kind) })}
-            >
-              {s.name}
-            </button>
-          ))}
-        </div>
+        <SubjectChips subs={subs} value={sub.id} onChange={(s) => setE({ ...e, subjectId: s.id })} />
       </Field>
       <Field label="Art">
-        <div className="nf-chips">
-          {KINDS.map((k) => (
-            <button key={k} type="button" className={`chip-btn ${e.kind === k ? 'active' : ''}`} onClick={() => setE({ ...e, kind: k, categoryId: categoryFor(sub, k) })}>
-              {k}
-            </button>
-          ))}
-        </div>
+        <Seg<string> label="Art des Termins" value={e.kind} onChange={(kind) => setE({ ...e, kind })} items={EXAM_KINDS.map((k) => ({ value: k, label: k }))} />
       </Field>
       <div className="nf-row2">
         <Field label="Datum">
           <input className="nf-input" type="date" value={e.date} onChange={(ev) => setE({ ...e, date: ev.target.value || todayStr() })} />
         </Field>
-        <Field label="Thema (optional)">
-          <input className="nf-input" value={e.title} placeholder="z. B. Analysis" onChange={(ev) => setE({ ...e, title: ev.target.value })} />
+        <Field label="Thema">
+          <input className="nf-input" value={e.title} placeholder="optional" onChange={(ev) => setE({ ...e, title: ev.target.value })} />
         </Field>
       </div>
     </Sheet>
   )
 }
 
-export function newExam(sub: Subject): Exam {
-  const d = new Date()
-  d.setDate(d.getDate() + 7)
-  return { id: uid('e'), subjectId: sub.id, categoryId: categoryFor(sub, 'Klassenarbeit'), date: todayStr(d), kind: 'Klassenarbeit', title: '', gradeId: null }
+/* ---------------- Praktikum ---------------- */
+
+const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
+
+export function BlockSheet({ initial, onClose }: { initial: PraktikumBlock; onClose: () => void }) {
+  const st = useNoten()
+  const [b, setB] = useState(initial)
+  const isEdit = st.praktikum.blocks.some((x) => x.id === b.id)
+  const valid = Boolean(b.start && b.end && b.end >= b.start && b.days.length > 0)
+  return (
+    <Sheet
+      title={isEdit ? 'Zeitraum bearbeiten' : 'Praktikumszeitraum'}
+      onClose={onClose}
+      footer={
+        <>
+          {isEdit && (
+            <DeleteButton
+              onDelete={() => {
+                noten.removeBlock(b.id)
+                onClose()
+              }}
+            />
+          )}
+          <button
+            type="button"
+            className="btn btn-primary grow"
+            disabled={!valid}
+            onClick={() => {
+              noten.saveBlock({ ...b, title: b.title.trim() })
+              onClose()
+            }}
+          >
+            Speichern
+          </button>
+        </>
+      }
+    >
+      <Field label="Bezeichnung">
+        <input className="nf-input" value={b.title} placeholder="z. B. Block 1" onChange={(e) => setB({ ...b, title: e.target.value })} />
+      </Field>
+      <div className="nf-row2">
+        <Field label="Von">
+          <input className="nf-input" type="date" value={b.start} onChange={(e) => setB({ ...b, start: e.target.value })} />
+        </Field>
+        <Field label="Bis">
+          <input className="nf-input" type="date" value={b.end} min={b.start} onChange={(e) => setB({ ...b, end: e.target.value })} />
+        </Field>
+      </div>
+      <Field label="Praktikumstage">
+        <div className="nf-days">
+          {WD.map((d, i) => {
+            const n = i + 1
+            const on = b.days.includes(n)
+            return (
+              <button key={d} type="button" aria-pressed={on} className={on ? 'on' : ''} onClick={() => setB({ ...b, days: on ? b.days.filter((x) => x !== n) : [...b.days, n].sort() })}>
+                {d}
+              </button>
+            )
+          })}
+        </div>
+      </Field>
+    </Sheet>
+  )
+}
+
+export function EntrySheet({ initial, onClose }: { initial: PraktikumEntry; onClose: () => void }) {
+  const st = useNoten()
+  const [e, setE] = useState(initial)
+  const isEdit = st.praktikum.entries.some((x) => x.id === e.id)
+  return (
+    <Sheet
+      title={isEdit ? 'Eintrag bearbeiten' : 'Praktikumstag'}
+      onClose={onClose}
+      footer={
+        <>
+          {isEdit && (
+            <DeleteButton
+              onDelete={() => {
+                noten.removeEntry(e.id)
+                onClose()
+              }}
+            />
+          )}
+          <button
+            type="button"
+            className="btn btn-primary grow"
+            onClick={() => {
+              noten.saveEntry({ ...e, text: e.text.trim() })
+              onClose()
+            }}
+          >
+            Speichern
+          </button>
+        </>
+      }
+    >
+      <Field label="Anwesenheit">
+        <Seg<'da' | 'weg'>
+          value={e.absent ? 'weg' : 'da'}
+          onChange={(v) => setE({ ...e, absent: v === 'weg', hours: v === 'weg' ? 0 : e.hours || 8 })}
+          items={[
+            { value: 'da', label: 'Anwesend' },
+            { value: 'weg', label: 'Gefehlt' },
+          ]}
+        />
+      </Field>
+      <div className="nf-row2">
+        <Field label="Datum">
+          <input className="nf-input" type="date" value={e.date} onChange={(ev) => setE({ ...e, date: ev.target.value || todayStr() })} />
+        </Field>
+        <Field label="Stunden">
+          <input
+            className="nf-input"
+            type="number"
+            inputMode="decimal"
+            min={0}
+            max={24}
+            step={0.5}
+            disabled={e.absent}
+            value={e.hours}
+            onChange={(ev) => setE({ ...e, hours: Math.max(0, Math.min(24, parseFloat(ev.target.value.replace(',', '.')) || 0)) })}
+          />
+        </Field>
+      </div>
+      <Field label={e.absent ? 'Grund' : 'Tätigkeiten'}>
+        <textarea className="nf-input" rows={4} value={e.text} placeholder={e.absent ? 'z. B. krank' : 'Was hast du heute gemacht?'} onChange={(ev) => setE({ ...e, text: ev.target.value })} />
+      </Field>
+    </Sheet>
+  )
+}
+
+export function PGradeSheet({ initial, onClose }: { initial: PraktikumGrade; onClose: () => void }) {
+  const st = useNoten()
+  const period = st.periods.find((p) => p.id === st.activePeriod)!
+  const [g, setG] = useState(initial)
+  const isEdit = st.praktikum.grades.some((x) => x.id === g.id)
+  return (
+    <Sheet
+      title={isEdit ? 'Bewertung bearbeiten' : 'Praktikumsbewertung'}
+      onClose={onClose}
+      footer={
+        <>
+          {isEdit && (
+            <DeleteButton
+              onDelete={() => {
+                noten.removePGrade(g.id)
+                onClose()
+              }}
+            />
+          )}
+          <button
+            type="button"
+            className="btn btn-primary grow"
+            disabled={!Number.isFinite(g.value)}
+            onClick={() => {
+              noten.savePGrade({ ...g, title: g.title.trim() || 'Bewertung' })
+              onClose()
+            }}
+          >
+            Speichern
+          </button>
+        </>
+      }
+    >
+      <Field label="Note">
+        <GradePicker system={period.system} t={st.settings.tendency} value={g.value} onChange={(value) => setG({ ...g, value })} />
+      </Field>
+      <div className="nf-row2">
+        <Field label="Bezeichnung">
+          <input className="nf-input" value={g.title} placeholder="z. B. Zwischenbeurteilung" onChange={(e) => setG({ ...g, title: e.target.value })} />
+        </Field>
+        <Field label="Datum">
+          <input className="nf-input" type="date" value={g.date} onChange={(e) => setG({ ...g, date: e.target.value || todayStr() })} />
+        </Field>
+      </div>
+    </Sheet>
+  )
 }

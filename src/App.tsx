@@ -4,6 +4,7 @@ import { Header } from './components/Header'
 import { Icon } from './components/Icon'
 import { href, nhref, useRoute } from './lib/router'
 import { ModeMenu } from './components/ModeMenu'
+import { Morph } from './components/Morph'
 import Noten, { NOTEN_DOCK } from './pages/noten/Noten'
 import { StoreProvider, useStore } from './lib/store'
 import { Gate } from './components/Gate'
@@ -17,7 +18,7 @@ import Progress from './pages/Progress'
 import Coach from './pages/Coach'
 import Roots from './pages/Roots'
 
-const THEME_COLORS = { de: '#06122B', fusha: '#061A10', fr: '#031B2E', darija: '#1A0507', noten: '#0C0A1D' }
+const THEME_COLORS = { de: '#06122B', fusha: '#061A10', fr: '#031B2E', darija: '#1A0507', noten: '#0F1522' }
 
 function Shell() {
   const route = useRoute()
@@ -32,7 +33,7 @@ function Shell() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLORS[theme])
-    const l = isNoten ? 'Noten' : route.lang ? LANGUAGES[route.lang].name : null
+    const l = isNoten ? 'Schule' : route.lang ? LANGUAGES[route.lang].name : null
     const m = isNoten ? NOTEN_DOCK.find((d) => d.view === route.view)?.label : route.module ? MODULES.find((x) => x.id === route.module)?.name : null
     document.title = ['Parlix', l, m].filter(Boolean).join(' · ')
   }, [theme, route.lang, route.module, isNoten, route.view])
@@ -142,6 +143,7 @@ export default function App() {
   return (
     <StoreProvider>
       {showApp && <Shell />}
+      <Morph />
       {gate && <Gate key={gateKey} locked onReveal={() => setShowApp(true)} onDone={() => setGate(false)} />}
     </StoreProvider>
   )

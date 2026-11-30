@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import type { Detail } from '../lib/sphere'
 import { SphereRenderer, buildGraph, hexToRgb } from '../lib/sphere'
 
-const GRADE_GLYPHS = '1 2 3 4 5 6 1+ 2+ 3+ 1- 2- 3- 15 14 13 12 11 10 9 8 Ø % ∑ ×2 ½ ⅔ A B 1,0 1,3 2,7 ✓'.split(' ')
+const GRADE_GLYPHS = '1 2 3 4 5 6 1+ 2+ 3+ 4+ 1- 2- 3- 4- 15 14 13 12 11 10 9 8 7 Ø Ø ×2 ×2 ∑ % ½ ✓ A B'.split(' ')
 
 export const DETAILS: Record<'hero' | 'heroLite' | 'medium' | 'letters' | 'lettersLite' | 'mini' | 'grades' | 'gradesLite', Detail> = {
   hero: { surface: 820, inner: 300 },
@@ -10,8 +10,8 @@ export const DETAILS: Record<'hero' | 'heroLite' | 'medium' | 'letters' | 'lette
   medium: { surface: 360, inner: 120, line: 1.2, node: 1.2 },
   letters: { surface: 900, inner: 360, letters: true },
   lettersLite: { surface: 620, inner: 240, letters: true, line: 1.05, node: 1.05 },
-  grades: { surface: 620, inner: 220, letters: true, glyphs: GRADE_GLYPHS },
-  gradesLite: { surface: 420, inner: 150, letters: true, glyphs: GRADE_GLYPHS, line: 1.05, node: 1.05 },
+  grades: { surface: 900, inner: 360, letters: true, glyphs: GRADE_GLYPHS },
+  gradesLite: { surface: 620, inner: 240, letters: true, glyphs: GRADE_GLYPHS, line: 1.05, node: 1.05 },
   mini: { surface: 150, inner: 30, line: 3, node: 5 },
 }
 
@@ -41,7 +41,10 @@ export function Sphere({
   flashKey = 0,
   flashKind = 'success',
   radius,
+  colors,
 }: {
+  /** feste Farben statt der Theme-Farben (für Übergänge) */
+  colors?: { accent: string; node: string }
   /** Anteil der Kugel an der Fläche (Standard 0.34) */
   radius?: number
   detail?: keyof typeof DETAILS
@@ -80,7 +83,8 @@ export function Sphere({
     const wrap = wrapRef.current
     if (!canvas || !wrap) return
     const renderer = new SphereRenderer(canvas, graph, DETAILS[chosen])
-    const c = readColors()
+    const fixedColors = colors ? { accent: hexToRgb(colors.accent, { r: 125, g: 211, b: 252 }), node: hexToRgb(colors.node, { r: 224, g: 247, b: 255 }) } : null
+    const c = fixedColors ?? readColors()
     renderer.setColors(c.accent, c.node)
     if (radius) renderer.radius = radius
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -126,8 +130,8 @@ export function Sphere({
     const drawStatic = () => frame(t0 + 4000)
 
     const ro = new ResizeObserver(() => {
-      const r = wrap.getBoundingClientRect()
-      renderer.resize(r.width, r.height, Math.min(window.devicePixelRatio || 1, 2))
+      // Layout-Größe ohne CSS-Transformationen (sonst wird die Kugel beim Skalieren unscharf)
+      renderer.resize(wrap.offsetWidth, wrap.offsetHeight, Math.min(window.devicePixelRatio || 1, 2))
       if (live) frame(performance.now())
       else drawStatic()
     })
@@ -140,6 +144,7 @@ export function Sphere({
     io.observe(wrap)
 
     const mo = new MutationObserver(() => {
+      if (fixedColors) return
       const col = readColors()
       renderer.setColors(col.accent, col.node)
       if (!live) drawStatic()
@@ -159,7 +164,7 @@ export function Sphere({
       mo.disconnect()
       document.removeEventListener('visibilitychange', onVis)
     }
-  }, [graph, chosen, animate, radius])
+  }, [graph, chosen, animate, radius, colors?.accent, colors?.node])
 
   return (
     <div ref={wrapRef} className={`sphere ${className ?? ''}`} role="img" aria-label={label}>
