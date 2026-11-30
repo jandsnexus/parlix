@@ -166,7 +166,10 @@ export interface Timetable {
   lessons: TTLesson[]
 }
 
-export const TT_COLORS = ['#3b82f6', '#ef4444', '#5eead4', '#facc15', '#cfe3d6', '#e879f9', '#4ade80', '#fb923c', '#a78bfa', '#f472b6', '#38bdf8', '#94a3b8']
+export const TT_COLORS = [
+  '#3b82f6', '#ef4444', '#5eead4', '#facc15', '#cfe3d6', '#e879f9', '#4ade80', '#fb923c', '#a78bfa', '#f472b6', '#38bdf8', '#94a3b8',
+  '#a3e635', '#2dd4bf', '#fb7185', '#818cf8', '#22d3ee', '#10b981', '#fdba74', '#c4b5fd', '#f5b544', '#e7d3a8', '#b08968', '#e2e8f0',
+]
 export const TT_DAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag']
 export const TT_DAYS_SHORT = ['Mo', 'Di', 'Mi', 'Do', 'Fr']
 
@@ -280,7 +283,11 @@ export const SUBJECT_PRESETS = [
 ]
 
 /** Gedämpfte Fachfarben passend zu Dunkelblau / Grau / Beige */
-export const SUBJECT_COLORS = ['#9fb1c9', '#d8c4a0', '#a8c3a0', '#c9a9a6', '#b5abc8', '#8fb3b0', '#d4b483', '#a3a9b5', '#c2b59b', '#93a7c0', '#c6a58f', '#b0bfa3']
+export const SUBJECT_COLORS = [
+  // Reihenfolge der ersten zwölf bleibt (gespeichert wird der Index), nur kräftiger
+  '#4f8cff', '#f5b544', '#4ade80', '#fb7185', '#a78bfa', '#2dd4bf', '#fb923c', '#94a3b8', '#facc15', '#38bdf8', '#f0875a', '#a3e635',
+  '#ef4444', '#f472b6', '#e879f9', '#818cf8', '#22d3ee', '#10b981', '#6ee7b7', '#fdba74', '#c4b5fd', '#e7d3a8', '#b08968', '#e2e8f0',
+]
 
 export const SYSTEM_LABEL: Record<System, string> = {
   noten: 'Noten 1–6 (mit + / −)',
