@@ -22,7 +22,14 @@ export function Header({ lang, area = 'lang' }: { lang: LangId | null; area?: 'l
           <span className="brand-orb">
             <Sphere detail="mini" rings={false} radius={0.44} spin={0.6} label="Parlix" />
           </span>
-          <span className="brand-word">PARLIX</span>
+          {area === 'noten' && nst.school.student ? (
+            <span className="brand-id">
+              <span className="brand-word small">PARLIX</span>
+              <span className="brand-name">{nst.school.student}</span>
+            </span>
+          ) : (
+            <span className="brand-word">PARLIX</span>
+          )}
         </button>
 
         {area === 'noten' ? (

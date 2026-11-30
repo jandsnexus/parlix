@@ -23,7 +23,6 @@ import {
   praktikumDays,
   praktikumFor,
   schoolLine,
-  initials,
   tone,
   useNoten,
   word,
@@ -32,15 +31,16 @@ import { nhref } from '../../lib/router'
 import { todayStr } from '../../lib/util'
 import { EntrySheet, ExamSheet, GradeSheet, PhaseGradeSheet, PhaseSheet, Seg, SubjectSheet, newExam } from './Sheets'
 import { Kalender } from './Kalender'
+import { Stundenplan, TodayPlan } from './Stundenplan'
 import { PraktikumPage } from './Praktikum'
 import { Rechner, Statistik, Mehr, LineChart } from './NotenExtra'
 
 export const NOTEN_DOCK = [
   { view: undefined, label: 'Übersicht', icon: 'grade' },
+  { view: 'stundenplan', label: 'Stunden', icon: 'blocks' },
   { view: 'termine', label: 'Kalender', icon: 'calendar' },
   { view: 'praktikum', label: 'Praktikum', icon: 'briefcase' },
   { view: 'statistik', label: 'Statistik', icon: 'chart' },
-  { view: 'rechner', label: 'Rechner', icon: 'calc' },
   { view: 'einstellungen', label: 'Mehr', icon: 'settings' },
 ] as const
 
@@ -75,6 +75,7 @@ export function Sheets({ open, setOpen, onSubjectDeleted }: { open: Open; setOpe
 
 export default function Noten({ view, id }: { view?: string; id?: string }) {
   if (view === 'fach' && id) return <Fach id={id} />
+  if (view === 'stundenplan') return <Stundenplan id={id} />
   if (view === 'termine') return <Kalender />
   if (view === 'praktikum') return <PraktikumPage phaseId={id} />
   if (view === 'rechner') return <Rechner />
@@ -174,19 +175,8 @@ function Overview() {
     <div className="page sch-page">
       <section className="sch-hero">
         <div className="sch-hero-text">
-          {st.school.student ? (
-            <a className="sch-who" href={nhref('einstellungen')}>
-              <span className="sch-who-av" aria-hidden="true">
-                {initials(st.school.student)}
-              </span>
-              <span className="sch-who-text">
-                <b>{st.school.student}</b>
-                <span>{[st.school.name, st.school.type && !st.school.name.includes(st.school.type) ? st.school.type : '', st.school.klasse ? `Klasse ${st.school.klasse}` : '', st.school.town && !st.school.name.includes(st.school.town) ? st.school.town : ''].filter(Boolean).join(' · ') || 'Schule'}</span>
-              </span>
-            </a>
-          ) : (
-            <p className="sch-eyebrow">{school || 'Schule'}</p>
-          )}
+          <p className="sch-eyebrow">{school || 'Schule'}</p>
+          <p className="sch-date">{new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
           <p className="sch-period">{pc.period.name}</p>
           {pc.overall != null ? (
             <div className="sch-avg">
@@ -232,6 +222,8 @@ function Overview() {
 
       {!st.school.name && <SchoolCard />}
       {subs.length === 0 && <QuickStart system={sys} onCustom={() => setOpen({ kind: 'subject', subject: noten.newSubject() })} />}
+
+      <TodayPlan />
 
       {soon.length > 0 && (
         <section className="sch-section">

@@ -130,14 +130,153 @@ export interface NotenState {
   exams: Exam[]
   /** ein Praktikum je Halbjahr */
   praktika: Praktikum[]
+  timetable: Timetable
   settings: NotenSettings
+}
+
+/* ---------------- Stundenplan ---------------- */
+
+export interface TTSlot {
+  start: string
+  end: string
+}
+/** ein Fach im Stundenplan (Kürzel, Lehrkraft, Raum, Farbe) */
+export interface TTCourse {
+  id: string
+  short: string
+  name: string
+  teacher: string
+  room: string
+  color: string
+  /** verknüpftes Notenfach (sonst automatisch über den Namen) */
+  subjectId: string | null
+}
+export interface TTLesson {
+  id: string
+  /** 0 = Montag … 4 = Freitag */
+  day: number
+  slot: number
+  courseId: string
+  /** abweichender Raum */
+  room: string
+}
+export interface Timetable {
+  slots: TTSlot[]
+  courses: TTCourse[]
+  lessons: TTLesson[]
+}
+
+export const TT_COLORS = ['#3b82f6', '#ef4444', '#5eead4', '#facc15', '#cfe3d6', '#e879f9', '#4ade80', '#fb923c', '#a78bfa', '#f472b6', '#38bdf8', '#94a3b8']
+export const TT_DAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag']
+export const TT_DAYS_SHORT = ['Mo', 'Di', 'Mi', 'Do', 'Fr']
+
+export function defaultTimetable(): Timetable {
+  return {
+    slots: [
+      { start: '08:00', end: '09:30' },
+      { start: '09:50', end: '11:20' },
+      { start: '11:40', end: '13:10' },
+      { start: '13:45', end: '15:15' },
+      { start: '15:30', end: '17:00' },
+    ],
+    courses: [],
+    lessons: [],
+  }
+}
+
+function normTimetable(raw: unknown): Timetable {
+  const t = raw as Partial<Timetable> | null | undefined
+  const d = defaultTimetable()
+  if (!t || typeof t !== 'object') return d
+  const slots = Array.isArray(t.slots) && t.slots.length ? t.slots.map((x) => ({ start: String(x.start ?? ''), end: String(x.end ?? '') })) : d.slots
+  const courses = Array.isArray(t.courses)
+    ? t.courses.map((c) => ({ id: String(c.id), short: String(c.short ?? ''), name: String(c.name ?? ''), teacher: String(c.teacher ?? ''), room: String(c.room ?? ''), color: String(c.color ?? TT_COLORS[0]), subjectId: c.subjectId ? String(c.subjectId) : null }))
+    : []
+  const ids = new Set(courses.map((c) => c.id))
+  const lessons = Array.isArray(t.lessons)
+    ? t.lessons
+        .filter((l) => ids.has(String(l.courseId)))
+        .map((l) => ({ id: String(l.id), day: Number(l.day), slot: Number(l.slot), courseId: String(l.courseId), room: String(l.room ?? '') }))
+    : []
+  return { slots, courses, lessons }
+}
+
+const tnorm = (x: string) => x.toLowerCase().normalize('NFC').replace(/[^a-zäöüß]/g, '')
+
+/** passendes Notenfach zu einem Stundenplan-Fach (im aktiven Halbjahr) */
+export function courseSubject(c: TTCourse, subjects: Subject[]): Subject | undefined {
+  if (c.subjectId) {
+    const s = subjects.find((x) => x.id === c.subjectId)
+    if (s) return s
+  }
+  const a = tnorm(c.name)
+  if (!a) return undefined
+  return subjects.find((x) => {
+    const b = tnorm(x.name)
+    if (!b) return false
+    if (a === b) return true
+    const [short, long] = a.length < b.length ? [a, b] : [b, a]
+    return short.length >= 4 && long.startsWith(short)
+  })
+}
+
+export function minutes(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map(Number)
+  return (h || 0) * 60 + (m || 0)
+}
+
+/** Wochentag 0–4 (Mo–Fr) oder -1 am Wochenende */
+export function weekday(d = new Date()): number {
+  const w = (d.getDay() + 6) % 7
+  return w > 4 ? -1 : w
+}
+
+/** Montag der Woche zu einem Datum */
+export function mondayOf(d = new Date()): Date {
+  const m = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+  m.setDate(m.getDate() - ((m.getDay() + 6) % 7))
+  return m
+}
+
+/** Stundenplan als kurzer Code zum Teilen */
+export function encodeTimetable(t: Timetable): string {
+  const idx = new Map(t.courses.map((c, i) => [c.id, i]))
+  const data = {
+    v: 1,
+    s: t.slots.map((x) => [x.start, x.end]),
+    c: t.courses.map((c) => [c.short, c.name, c.teacher, c.room, c.color]),
+    l: t.lessons.map((l) => (l.room ? [l.day, l.slot, idx.get(l.courseId), l.room] : [l.day, l.slot, idx.get(l.courseId)])),
+  }
+  const bytes = new TextEncoder().encode(JSON.stringify(data))
+  let bin = ''
+  bytes.forEach((b) => (bin += String.fromCharCode(b)))
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+export function decodeTimetable(code: string): Timetable | null {
+  try {
+    const m = code.trim().match(/([A-Za-z0-9_-]{16,})\s*$/)
+    if (!m) return null
+    const b64 = m[1].replace(/-/g, '+').replace(/_/g, '/')
+    const bin = atob(b64 + '==='.slice((b64.length + 3) % 4))
+    const json = new TextDecoder().decode(Uint8Array.from(bin, (ch) => ch.charCodeAt(0)))
+    const d = JSON.parse(json) as { s: string[][]; c: string[][]; l: (number | string)[][] }
+    if (!Array.isArray(d.s) || !Array.isArray(d.c) || !Array.isArray(d.l)) return null
+    const courses: TTCourse[] = d.c.map((c) => ({ id: uid('c'), short: String(c[0] ?? ''), name: String(c[1] ?? ''), teacher: String(c[2] ?? ''), room: String(c[3] ?? ''), color: String(c[4] ?? TT_COLORS[0]), subjectId: null }))
+    const lessons: TTLesson[] = d.l
+      .filter((l) => courses[Number(l[2])])
+      .map((l) => ({ id: uid('l'), day: Number(l[0]), slot: Number(l[1]), courseId: courses[Number(l[2])].id, room: String(l[3] ?? '') }))
+    return { slots: d.s.map((x) => ({ start: String(x[0]), end: String(x[1]) })), courses, lessons }
+  } catch {
+    return null
+  }
 }
 
 export const SCHOOL_TYPES = ['Gymnasium', 'Realschule', 'Mittelschule', 'Gesamtschule', 'FOS', 'BOS', 'Berufsschule', 'Berufsfachschule', 'Fachschule', 'Andere']
 
 export const SUBJECT_PRESETS = [
   'Deutsch', 'Englisch', 'Mathematik', 'Französisch', 'Spanisch', 'Latein', 'Physik', 'Chemie', 'Biologie', 'Informatik',
-  'Geschichte', 'Sozialkunde', 'Geografie', 'Wirtschaft', 'BWR', 'Pädagogik', 'Psychologie', 'Technologie', 'Religion', 'Ethik', 'Kunst', 'Musik', 'Sport',
+  'Geschichte', 'Sozialkunde', 'Sozialwirtschaft und Recht', 'Geografie', 'Wirtschaft', 'BWR', 'Pädagogik', 'Psychologie', 'Technologie', 'Religion', 'Ethik', 'Kunst', 'Musik', 'Sport',
 ]
 
 /** Gedämpfte Fachfarben passend zu Dunkelblau / Grau / Beige */
@@ -467,6 +606,7 @@ function fresh(): NotenState {
     grades: [],
     exams: [],
     praktika: [],
+    timetable: defaultTimetable(),
     settings: { tendency: 0.25, half: 'worse', weights: { ...DEFAULT_WEIGHTS }, praktikumInOverall: false },
   }
 }
@@ -511,6 +651,7 @@ function migrate(raw: unknown): NotenState | null {
       return { id: String(e.id), subjectId: String(e.subjectId), date: String(e.date), kind: (EXAM_KINDS as readonly string[]).includes(k) ? k : mapKind(k), title: String(e.title ?? ''), gradeId: e.gradeId ? String(e.gradeId) : null }
     }),
     praktika: Array.isArray(s.praktika) ? (s.praktika as Praktikum[]).map((p) => ({ ...defaultPraktikum(p.periodId), ...p })) : migratePraktikum(s.praktikum as Loose | undefined, active),
+    timetable: normTimetable(s.timetable),
     settings: {
       tendency: settings.tendency ?? 0.25,
       half: settings.half ?? 'worse',
@@ -691,6 +832,32 @@ export const noten = {
     } catch {
       return false
     }
+  },
+  saveCourse(c: TTCourse) {
+    const tt = state.timetable
+    const courses = tt.courses.some((x) => x.id === c.id) ? tt.courses.map((x) => (x.id === c.id ? c : x)) : [...tt.courses, c]
+    set({ ...state, timetable: { ...tt, courses } })
+  },
+  removeCourse(id: string) {
+    const tt = state.timetable
+    set({ ...state, timetable: { ...tt, courses: tt.courses.filter((x) => x.id !== id), lessons: tt.lessons.filter((l) => l.courseId !== id) } })
+  },
+  /** Stunde setzen (ersetzt, was in diesem Feld stand) */
+  setLesson(day: number, slot: number, courseId: string, room = '') {
+    const tt = state.timetable
+    const rest = tt.lessons.filter((l) => !(l.day === day && l.slot === slot))
+    set({ ...state, timetable: { ...tt, lessons: [...rest, { id: uid('l'), day, slot, courseId, room }] } })
+  },
+  clearLesson(day: number, slot: number) {
+    const tt = state.timetable
+    set({ ...state, timetable: { ...tt, lessons: tt.lessons.filter((l) => !(l.day === day && l.slot === slot)) } })
+  },
+  saveSlots(slots: TTSlot[]) {
+    const tt = state.timetable
+    set({ ...state, timetable: { ...tt, slots, lessons: tt.lessons.filter((l) => l.slot < slots.length) } })
+  },
+  setTimetable(t: Timetable) {
+    set({ ...state, timetable: t })
   },
   reset() {
     set(fresh())

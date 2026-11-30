@@ -116,7 +116,7 @@ function SubjectChips({ subs, value, onChange }: { subs: Subject[]; value: strin
   )
 }
 
-function DeleteButton({ onDelete, label = 'Löschen' }: { onDelete: () => void; label?: string }) {
+export function DeleteButton({ onDelete, label = 'Löschen' }: { onDelete: () => void; label?: string }) {
   const [sure, setSure] = useState(false)
   return (
     <button type="button" className="btn btn-ghost nf-danger" onClick={() => (sure ? onDelete() : setSure(true))}>

@@ -13,7 +13,7 @@ export interface Route {
   id?: string
 }
 
-export const NOTEN_VIEWS = ['fach', 'termine', 'praktikum', 'rechner', 'statistik', 'einstellungen'] as const
+export const NOTEN_VIEWS = ['fach', 'stundenplan', 'termine', 'praktikum', 'rechner', 'statistik', 'einstellungen'] as const
 
 function parse(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map((p) => decodeURIComponent(p))

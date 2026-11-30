@@ -657,6 +657,29 @@ export function Mehr() {
     <div className="page sch-page">
       <Head eyebrow="Mehr" title="Einstellungen" />
 
+      <div className="mehr-tools">
+        <a className="mehr-tool" href={nhref('rechner')}>
+          <span className="mehr-tool-ico">
+            <Icon name="calc" size={20} />
+          </span>
+          <span>
+            <strong>Notenrechner</strong>
+            <span>Schnitt, Klausur, Abitur</span>
+          </span>
+          <Icon name="next" size={16} />
+        </a>
+        <a className="mehr-tool" href={nhref('stundenplan')}>
+          <span className="mehr-tool-ico">
+            <Icon name="blocks" size={20} />
+          </span>
+          <span>
+            <strong>Stundenplan</strong>
+            <span>Bearbeiten, teilen, einfügen</span>
+          </span>
+          <Icon name="next" size={16} />
+        </a>
+      </div>
+
       <section className="sch-section">
         <div className="sch-section-head">
           <h2>Du &amp; deine Schule</h2>

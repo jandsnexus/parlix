@@ -1,0 +1,678 @@
+import { Fragment, useEffect, useState } from 'react'
+import type { CSSProperties } from 'react'
+import { Icon } from '../../components/Icon'
+import type { Exam, Subject, TTCourse, TTSlot, Timetable } from '../../lib/noten'
+import { SUBJECT_PRESETS, TT_COLORS, TT_DAYS, TT_DAYS_SHORT, courseSubject, decodeTimetable, encodeTimetable, minutes, mondayOf, noten, useNoten, weekday } from '../../lib/noten'
+import { nhref } from '../../lib/router'
+import { todayStr, uid } from '../../lib/util'
+import { DeleteButton, Field, Sheet } from './Sheets'
+
+/* ================= Hilfen ================= */
+
+function useNow(ms = 30000) {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), ms)
+    return () => window.clearInterval(id)
+  }, [ms])
+  return now
+}
+
+const minOf = (d: Date) => d.getHours() * 60 + d.getMinutes()
+const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
+const isoWeek = (d: Date) => {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()))
+  const day = t.getUTCDay() || 7
+  t.setUTCDate(t.getUTCDate() + 4 - day)
+  const y = new Date(Date.UTC(t.getUTCFullYear(), 0, 1))
+  return Math.ceil(((t.getTime() - y.getTime()) / 86400000 + 1) / 7)
+}
+const fmt = (d: Date, o: Intl.DateTimeFormatOptions) => d.toLocaleDateString('de-DE', o)
+
+function lessonAt(tt: Timetable, day: number, slot: number) {
+  const l = tt.lessons.find((x) => x.day === day && x.slot === slot)
+  if (!l) return null
+  const c = tt.courses.find((x) => x.id === l.courseId)
+  return c ? { l, c, room: l.room || c.room } : null
+}
+
+function lastEnd(tt: Timetable, day: number): number | null {
+  const ends = tt.lessons.filter((l) => l.day === day && tt.slots[l.slot]).map((l) => minutes(tt.slots[l.slot].end))
+  return ends.length ? Math.max(...ends) : null
+}
+
+/** Welcher Tag gezeigt wird: heute – nach Schulschluss oder am Wochenende der nächste Schultag */
+function focusDate(tt: Timetable, now: Date): Date {
+  const wd = weekday(now)
+  if (wd >= 0) {
+    const le = lastEnd(tt, wd)
+    if (le == null ? !tt.lessons.length : minOf(now) < le) return now
+  }
+  for (let k = 1; k <= 7; k++) {
+    const d = addDays(now, k)
+    const w = weekday(d)
+    if (w >= 0 && (lastEnd(tt, w) != null || !tt.lessons.length)) return d
+  }
+  return now
+}
+
+function examsOn(exams: Exam[], iso: string, sub: Subject | undefined) {
+  return sub ? exams.filter((e) => e.date === iso && e.subjectId === sub.id) : []
+}
+
+function cc(color: string): CSSProperties {
+  return { ['--cc' as string]: color }
+}
+
+/* ================= Übersicht: heutiger Plan ================= */
+
+export function TodayPlan() {
+  const st = useNoten()
+  const tt = st.timetable
+  const now = useNow()
+  const subs = st.subjects.filter((s) => s.periodId === st.activePeriod)
+  const focus = focusDate(tt, now)
+  const monday = mondayOf(focus)
+  const [sel, setSel] = useState(() => Math.max(0, weekday(focus)))
+  const date = addDays(monday, sel)
+  const iso = todayStr(date)
+  const isToday = iso === todayStr(now)
+  const nm = minOf(now)
+
+  if (!tt.lessons.length)
+    return (
+      <section className="sch-section">
+        <div className="sch-section-head">
+          <h2>Stundenplan</h2>
+        </div>
+        <a className="tt-empty" href={nhref('stundenplan')}>
+          <span className="tt-empty-ico">
+            <Icon name="blocks" size={20} />
+          </span>
+          <span>
+            <strong>Stundenplan anlegen</strong>
+            <span>Einmal eintragen – dann siehst du hier jeden Morgen deinen Tag.</span>
+          </span>
+          <Icon name="next" size={16} />
+        </a>
+      </section>
+    )
+
+  const used = tt.slots.map((_, i) => (lessonAt(tt, sel, i) ? i : -1)).filter((i) => i >= 0)
+  const from = used.length ? Math.min(...used) : 0
+  const to = used.length ? Math.max(...used) : -1
+  const rows = tt.slots.map((sl, i) => ({ sl, i })).filter((r) => r.i >= from && r.i <= to)
+  const nextIdx = isToday ? rows.find((r) => lessonAt(tt, sel, r.i) && minutes(r.sl.start) > nm)?.i : undefined
+  const label = isToday ? 'Heute' : todayStr(addDays(now, 1)) === iso ? 'Morgen' : TT_DAYS[sel]
+
+  return (
+    <section className="sch-section">
+      <div className="sch-section-head">
+        <h2>
+          Stundenplan <span className="tt-when">· {label}</span>
+        </h2>
+        <a className="nf-link" href={nhref('stundenplan')}>
+          Woche <Icon name="next" size={14} />
+        </a>
+      </div>
+      <div className="tt-card">
+        <div className="tt-days" role="tablist" aria-label="Tag wählen">
+          {TT_DAYS_SHORT.map((d, i) => {
+            const di = addDays(monday, i)
+            const today = todayStr(di) === todayStr(now)
+            return (
+              <button key={d} type="button" role="tab" aria-selected={sel === i} className={`${sel === i ? 'on' : ''} ${today ? 'today' : ''}`} onClick={() => setSel(i)}>
+                <span>{d}</span>
+                <b>{di.getDate()}</b>
+              </button>
+            )
+          })}
+        </div>
+
+        {rows.length === 0 ? (
+          <p className="tt-none">Kein Unterricht eingetragen.</p>
+        ) : (
+          <ol className="tt-list">
+            {rows.map(({ sl, i }) => {
+              const x = lessonAt(tt, sel, i)
+              const s = minutes(sl.start)
+              const e = minutes(sl.end)
+              const live = isToday && nm >= s && nm < e
+              const past = isToday && nm >= e
+              if (!x)
+                return (
+                  <li key={i} className={`tt-row free ${past ? 'past' : ''}`}>
+                    <span className="tt-t">
+                      <b>{sl.start}</b>
+                      <span>{sl.end}</span>
+                    </span>
+                    <span className="tt-free">Frei</span>
+                  </li>
+                )
+              const sub = courseSubject(x.c, subs)
+              const ex = examsOn(st.exams, iso, sub)
+              return (
+                <li key={i} className={`tt-row ${live ? 'live' : ''} ${past ? 'past' : ''}`}>
+                  <span className="tt-t">
+                    <b>{sl.start}</b>
+                    <span>{sl.end}</span>
+                  </span>
+                  <a className="tt-lesson" style={cc(x.c.color)} href={sub ? nhref('fach', sub.id) : nhref('stundenplan')}>
+                    <span className="tt-main">
+                      <strong>{x.c.name || x.c.short}</strong>
+                      <span>{[x.c.teacher, x.room].filter(Boolean).join(' · ')}</span>
+                    </span>
+                    {ex.length > 0 ? (
+                      <span className="tt-tag exam">{ex[0].kind}</span>
+                    ) : live ? (
+                      <span className="tt-tag live">noch {e - nm} Min</span>
+                    ) : i === nextIdx ? (
+                      <span className="tt-tag">als Nächstes</span>
+                    ) : (
+                      <span className="tt-short">{x.c.short}</span>
+                    )}
+                    {live && <span className="tt-progress" style={{ width: `${((nm - s) / (e - s)) * 100}%` }} />}
+                  </a>
+                </li>
+              )
+            })}
+          </ol>
+        )}
+      </div>
+    </section>
+  )
+}
+
+/* ================= Wochenansicht ================= */
+
+type Sheets = { kind: 'lesson'; day: number; slot: number } | { kind: 'course'; course: TTCourse } | { kind: 'slots' } | { kind: 'share' } | null
+
+export function Stundenplan({ id }: { id?: string }) {
+  const st = useNoten()
+  const tt = st.timetable
+  const now = useNow()
+  const [week, setWeek] = useState(0)
+  const [open, setOpen] = useState<Sheets>(null)
+  const subs = st.subjects.filter((s) => s.periodId === st.activePeriod)
+
+  const incoming = id?.startsWith('i.') ? decodeTimetable(id.slice(2)) : null
+  if (id?.startsWith('i.')) return <ImportView t={incoming} />
+
+  const monday = addDays(mondayOf(focusDate(tt, now)), week * 7)
+  const friday = addDays(monday, 4)
+
+  return (
+    <div className="page sch-page">
+      <header className="sch-head tt-head">
+        <div>
+          <p className="sch-eyebrow">Stundenplan</p>
+          <h1 className="sch-title">KW {isoWeek(monday)}</h1>
+          <p className="tt-range">
+            {fmt(monday, { day: 'numeric', month: 'long' })} – {fmt(friday, { day: 'numeric', month: 'long' })}
+          </p>
+        </div>
+        <div className="tt-nav">
+          <button type="button" className="icon-btn" aria-label="Woche zurück" onClick={() => setWeek(week - 1)}>
+            <Icon name="back" size={18} />
+          </button>
+          <button type="button" className="tt-nav-today" disabled={week === 0} onClick={() => setWeek(0)}>
+            Aktuell
+          </button>
+          <button type="button" className="icon-btn" aria-label="Woche vor" onClick={() => setWeek(week + 1)}>
+            <Icon name="next" size={18} />
+          </button>
+        </div>
+      </header>
+
+      <WeekGrid tt={tt} subs={subs} exams={st.exams} monday={monday} now={now} onCell={(day, slot) => setOpen({ kind: 'lesson', day, slot })} />
+      {!tt.lessons.length && <p className="tt-hint">Tippe auf ein Feld, um eine Stunde einzutragen. Oder füge einen geteilten Stundenplan ein.</p>}
+
+      <section className="sch-section">
+        <div className="sch-section-head">
+          <h2>Fächer im Plan</h2>
+          <button type="button" className="nf-link" onClick={() => setOpen({ kind: 'course', course: newCourse(tt) })}>
+            <Icon name="plus" size={14} /> Fach
+          </button>
+        </div>
+        {tt.courses.length === 0 ? (
+          <p className="sch-empty">Noch keine Fächer – sie entstehen, wenn du die erste Stunde einträgst.</p>
+        ) : (
+          <div className="tt-courses">
+            {tt.courses.map((c) => {
+              const n = tt.lessons.filter((l) => l.courseId === c.id).length
+              const sub = courseSubject(c, subs)
+              return (
+                <button key={c.id} type="button" className="tt-course" style={cc(c.color)} onClick={() => setOpen({ kind: 'course', course: c })}>
+                  <span className="tt-course-short">{c.short || '?'}</span>
+                  <span className="tt-course-text">
+                    <strong>{c.name || c.short}</strong>
+                    <span>{[c.teacher, c.room, `${n} ${n === 1 ? 'Block' : 'Blöcke'}`].filter(Boolean).join(' · ')}</span>
+                  </span>
+                  {sub && <Icon name="grade" size={15} className="tt-linked" />}
+                </button>
+              )
+            })}
+          </div>
+        )}
+      </section>
+
+      <div className="tt-tools">
+        <button type="button" className="btn btn-ghost" onClick={() => setOpen({ kind: 'slots' })}>
+          <Icon name="clock" size={16} /> Zeiten
+        </button>
+        <button type="button" className="btn btn-ghost" onClick={() => setOpen({ kind: 'share' })}>
+          <Icon name="upload" size={16} /> Teilen &amp; Einfügen
+        </button>
+      </div>
+
+      {open?.kind === 'lesson' && <LessonSheet day={open.day} slot={open.slot} onClose={() => setOpen(null)} />}
+      {open?.kind === 'course' && <CourseSheet initial={open.course} onClose={() => setOpen(null)} />}
+      {open?.kind === 'slots' && <SlotsSheet onClose={() => setOpen(null)} />}
+      {open?.kind === 'share' && <ShareSheet onClose={() => setOpen(null)} />}
+    </div>
+  )
+}
+
+function WeekGrid({ tt, subs, exams, monday, now, onCell }: { tt: Timetable; subs: Subject[]; exams: Exam[]; monday: Date; now: Date; onCell?: (day: number, slot: number) => void }) {
+  const todayIso = todayStr(now)
+  const nm = minOf(now)
+  return (
+    <div className="tt-grid" style={{ gridTemplateRows: `auto repeat(${tt.slots.length}, minmax(84px, auto))` }}>
+      <span className="tt-corner" />
+      {TT_DAYS_SHORT.map((d, i) => {
+        const di = addDays(monday, i)
+        return (
+          <span key={d} className={`tt-dh ${todayStr(di) === todayIso ? 'today' : ''}`}>
+            <span>{d}</span>
+            <b>{di.getDate()}</b>
+          </span>
+        )
+      })}
+      {tt.slots.map((sl, si) => (
+        <Fragment key={si}>
+          <span className="tt-time">
+            <b>{sl.start}</b>
+            <span>{sl.end}</span>
+          </span>
+          {TT_DAYS_SHORT.map((_, d) => {
+            const x = lessonAt(tt, d, si)
+            const iso = todayStr(addDays(monday, d))
+            const live = iso === todayIso && nm >= minutes(sl.start) && nm < minutes(sl.end)
+            if (!x)
+              return onCell ? (
+                <button key={d} type="button" className="tt-cell empty" aria-label={`${TT_DAYS[d]}, ${sl.start} – Stunde eintragen`} onClick={() => onCell(d, si)}>
+                  <Icon name="plus" size={16} />
+                </button>
+              ) : (
+                <span key={d} className="tt-cell empty" />
+              )
+            const ex = examsOn(exams, iso, courseSubject(x.c, subs))
+            const body = (
+              <>
+                <b>{x.c.short || x.c.name}</b>
+                <span className="tt-cell-name">{x.c.name}</span>
+                <span>{x.c.teacher}</span>
+                <span>{x.room}</span>
+                {ex.length > 0 && <i className="tt-exam" title={ex[0].kind} />}
+              </>
+            )
+            return onCell ? (
+              <button key={d} type="button" className={`tt-cell ${live ? 'live' : ''}`} style={cc(x.c.color)} onClick={() => onCell(d, si)} aria-label={`${TT_DAYS[d]}, ${sl.start}: ${x.c.name || x.c.short}`}>
+                {body}
+              </button>
+            ) : (
+              <span key={d} className="tt-cell" style={cc(x.c.color)}>
+                {body}
+              </span>
+            )
+          })}
+        </Fragment>
+      ))}
+    </div>
+  )
+}
+
+/* ================= Formulare ================= */
+
+function newCourse(tt: Timetable): TTCourse {
+  const usedColors = new Set(tt.courses.map((c) => c.color))
+  return { id: uid('c'), short: '', name: '', teacher: '', room: '', color: TT_COLORS.find((c) => !usedColors.has(c)) ?? TT_COLORS[tt.courses.length % TT_COLORS.length], subjectId: null }
+}
+
+/** Kürzel aus dem Fachnamen vorschlagen */
+function suggestShort(name: string): string {
+  const n = name.trim()
+  if (!n) return ''
+  const known: Record<string, string> = { deutsch: 'D', englisch: 'E', mathematik: 'M', geschichte: 'G', chemie: 'C', biologie: 'B', physik: 'Ph', französisch: 'F', spanisch: 'Sp', sport: 'Sp', religion: 'Rel', ethik: 'Eth', informatik: 'Inf', pädagogik: 'Paed', psychologie: 'Psy', sozialkunde: 'Sk', wirtschaft: 'W', kunst: 'Ku', musik: 'Mu' }
+  const k = n.toLowerCase().split(/[\s/&-]+/)[0]
+  if (known[k]) return known[k]
+  const words = n.split(/\s+/).filter((w) => !/^(und|&)$/i.test(w))
+  return words.length > 1 ? words.map((w) => w[0]).join('') : n.slice(0, 3)
+}
+
+function CourseFields({ c, setC }: { c: TTCourse; setC: (c: TTCourse) => void }) {
+  const st = useNoten()
+  const subs = st.subjects.filter((s) => s.periodId === st.activePeriod)
+  const auto = courseSubject({ ...c, subjectId: null }, subs)
+  const names = [...new Set([...subs.map((s) => s.name), ...SUBJECT_PRESETS])]
+  return (
+    <>
+      <div className="tt-row2">
+        <Field label="Fach">
+          <input
+            className="nf-input"
+            list="tt-names"
+            value={c.name}
+            placeholder="z. B. Deutsch"
+            onChange={(e) => {
+              const name = e.target.value
+              const wasAuto = !c.short || c.short === suggestShort(c.name)
+              setC({ ...c, name, short: wasAuto ? suggestShort(name) : c.short })
+            }}
+          />
+          <datalist id="tt-names">
+            {names.map((n) => (
+              <option key={n} value={n} />
+            ))}
+          </datalist>
+        </Field>
+        <Field label="Kürzel">
+          <input className="nf-input" value={c.short} maxLength={6} placeholder="D" onChange={(e) => setC({ ...c, short: e.target.value })} />
+        </Field>
+      </div>
+      <div className="tt-row2">
+        <Field label="Lehrkraft">
+          <input className="nf-input" value={c.teacher} placeholder="z. B. CRA" onChange={(e) => setC({ ...c, teacher: e.target.value })} />
+        </Field>
+        <Field label="Raum">
+          <input className="nf-input" value={c.room} placeholder="z. B. E74" onChange={(e) => setC({ ...c, room: e.target.value })} />
+        </Field>
+      </div>
+      <Field label="Farbe">
+        <div className="nf-swatches">
+          {TT_COLORS.map((col, i) => (
+            <button key={col} type="button" aria-label={`Farbe ${i + 1}`} className={`nf-swatch ${c.color === col ? 'on' : ''}`} style={{ background: col }} onClick={() => setC({ ...c, color: col })} />
+          ))}
+        </div>
+      </Field>
+      {subs.length > 0 && (
+        <Field label="Noten aus" hint="Tippst du in der Übersicht auf die Stunde, öffnet sich dieses Fach.">
+          <select className="nf-input" value={c.subjectId ?? ''} onChange={(e) => setC({ ...c, subjectId: e.target.value || null })}>
+            <option value="">{auto ? `automatisch: ${auto.name}` : 'kein Notenfach'}</option>
+            {subs.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
+    </>
+  )
+}
+
+function LessonSheet({ day, slot, onClose }: { day: number; slot: number; onClose: () => void }) {
+  const st = useNoten()
+  const tt = st.timetable
+  const cur = lessonAt(tt, day, slot)
+  const sl = tt.slots[slot]
+  const [courseId, setCourseId] = useState<string | 'new'>(cur?.c.id ?? (tt.courses[0]?.id || 'new'))
+  const [draft, setDraft] = useState<TTCourse>(() => newCourse(tt))
+  const [room, setRoom] = useState(cur?.l.room ?? '')
+  const chosen = tt.courses.find((c) => c.id === courseId)
+  const canSave = courseId === 'new' ? Boolean(draft.name.trim() || draft.short.trim()) : Boolean(chosen)
+
+  const save = () => {
+    let id = courseId
+    if (courseId === 'new') {
+      const c = { ...draft, name: draft.name.trim(), short: draft.short.trim() || suggestShort(draft.name), teacher: draft.teacher.trim(), room: draft.room.trim() }
+      noten.saveCourse(c)
+      id = c.id
+    }
+    noten.setLesson(day, slot, id, room.trim())
+    onClose()
+  }
+
+  return (
+    <Sheet
+      title={`${TT_DAYS[day]} · ${sl.start}–${sl.end}`}
+      onClose={onClose}
+      footer={
+        <>
+          {cur && (
+            <DeleteButton
+              label="Entfernen"
+              onDelete={() => {
+                noten.clearLesson(day, slot)
+                onClose()
+              }}
+            />
+          )}
+          <button type="button" className="btn btn-primary grow" disabled={!canSave} onClick={save}>
+            Speichern
+          </button>
+        </>
+      }
+    >
+      <Field label="Fach">
+        <div className="nf-chips">
+          {tt.courses.map((c) => (
+            <button key={c.id} type="button" className={`nf-subchip ${courseId === c.id ? 'on' : ''}`} style={{ ['--sc' as string]: c.color }} onClick={() => setCourseId(c.id)}>
+              <i />
+              {c.short ? `${c.short} · ${c.name || c.short}` : c.name}
+            </button>
+          ))}
+          <button type="button" className={`nf-subchip ${courseId === 'new' ? 'on' : ''}`} onClick={() => setCourseId('new')}>
+            <Icon name="plus" size={14} /> Neues Fach
+          </button>
+        </div>
+      </Field>
+      {courseId === 'new' && <CourseFields c={draft} setC={setDraft} />}
+      {courseId !== 'new' && chosen && (
+        <Field label="Raum" hint={chosen.room ? `Leer lassen für den üblichen Raum (${chosen.room}).` : undefined}>
+          <input className="nf-input" value={room} placeholder={chosen.room || 'z. B. E74'} onChange={(e) => setRoom(e.target.value)} />
+        </Field>
+      )}
+    </Sheet>
+  )
+}
+
+function CourseSheet({ initial, onClose }: { initial: TTCourse; onClose: () => void }) {
+  const st = useNoten()
+  const [c, setC] = useState(initial)
+  const isEdit = st.timetable.courses.some((x) => x.id === initial.id)
+  return (
+    <Sheet
+      title={isEdit ? 'Fach im Plan' : 'Neues Fach'}
+      onClose={onClose}
+      footer={
+        <>
+          {isEdit && (
+            <DeleteButton
+              onDelete={() => {
+                noten.removeCourse(c.id)
+                onClose()
+              }}
+            />
+          )}
+          <button
+            type="button"
+            className="btn btn-primary grow"
+            disabled={!c.name.trim() && !c.short.trim()}
+            onClick={() => {
+              noten.saveCourse({ ...c, name: c.name.trim(), short: c.short.trim() || suggestShort(c.name), teacher: c.teacher.trim(), room: c.room.trim() })
+              onClose()
+            }}
+          >
+            Speichern
+          </button>
+        </>
+      }
+    >
+      <CourseFields c={c} setC={setC} />
+    </Sheet>
+  )
+}
+
+function addMin(hhmm: string, m: number) {
+  const t = Math.min(23 * 60 + 59, minutes(hhmm) + m)
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
+}
+
+function SlotsSheet({ onClose }: { onClose: () => void }) {
+  const st = useNoten()
+  const [slots, setSlots] = useState<TTSlot[]>(st.timetable.slots)
+  const upd = (i: number, k: keyof TTSlot, v: string) => setSlots(slots.map((s, j) => (j === i ? { ...s, [k]: v } : s)))
+  const valid = slots.length > 0 && slots.every((s) => s.start && s.end && minutes(s.end) > minutes(s.start))
+  const lost = st.timetable.lessons.filter((l) => l.slot >= slots.length).length
+  return (
+    <Sheet
+      title="Unterrichtszeiten"
+      onClose={onClose}
+      footer={
+        <button
+          type="button"
+          className="btn btn-primary grow"
+          disabled={!valid}
+          onClick={() => {
+            noten.saveSlots([...slots].sort((a, b) => minutes(a.start) - minutes(b.start)))
+            onClose()
+          }}
+        >
+          Speichern
+        </button>
+      }
+    >
+      <p className="nf-hint">Ein Feld pro Block – zum Beispiel eine Doppelstunde.</p>
+      <div className="tt-slots">
+        {slots.map((s, i) => (
+          <div key={i} className="tt-slot">
+            <span className="tt-slot-n">{i + 1}</span>
+            <input className="nf-input" type="time" value={s.start} aria-label={`Block ${i + 1} Beginn`} onChange={(e) => upd(i, 'start', e.target.value)} />
+            <span className="tt-slot-dash">–</span>
+            <input className="nf-input" type="time" value={s.end} aria-label={`Block ${i + 1} Ende`} onChange={(e) => upd(i, 'end', e.target.value)} />
+            <button type="button" className="icon-btn" aria-label={`Block ${i + 1} entfernen`} disabled={slots.length <= 1} onClick={() => setSlots(slots.filter((_, j) => j !== i))}>
+              <Icon name="x" size={16} />
+            </button>
+          </div>
+        ))}
+      </div>
+      <button
+        type="button"
+        className="nf-link"
+        onClick={() => {
+          const last = slots[slots.length - 1]
+          const start = last ? addMin(last.end, 15) : '08:00'
+          setSlots([...slots, { start, end: addMin(start, 90) }])
+        }}
+      >
+        <Icon name="plus" size={14} /> Block hinzufügen
+      </button>
+      {lost > 0 && <p className="nf-msg warn">{lost} eingetragene Stunden liegen in entfernten Blöcken und werden gelöscht.</p>}
+    </Sheet>
+  )
+}
+
+function ShareSheet({ onClose }: { onClose: () => void }) {
+  const st = useNoten()
+  const [paste, setPaste] = useState('')
+  const [msg, setMsg] = useState('')
+  const has = st.timetable.lessons.length > 0
+  const link = `${location.origin}${location.pathname}#/noten/stundenplan/i.${encodeTimetable(st.timetable)}`
+  const parsed = paste.trim() ? decodeTimetable(paste) : null
+
+  const share = async () => {
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'Stundenplan', text: 'Mein Stundenplan für Parlix', url: link })
+        return
+      }
+      await navigator.clipboard.writeText(link)
+      setMsg('Link kopiert.')
+    } catch {
+      /* abgebrochen */
+    }
+  }
+
+  return (
+    <Sheet title="Teilen & Einfügen" onClose={onClose}>
+      {has && (
+        <Field label="Deinen Plan teilen" hint="Wer den Link öffnet, kann den Plan bei sich übernehmen – Noten bleiben privat.">
+          <div className="tt-share">
+            <input className="nf-input" readOnly value={link} onFocus={(e) => e.currentTarget.select()} />
+            <button type="button" className="btn btn-primary" onClick={() => void share()}>
+              Teilen
+            </button>
+          </div>
+          {msg && <span className="nf-msg">{msg}</span>}
+        </Field>
+      )}
+      <Field label="Geteilten Plan einfügen" hint="Link oder Code hier einfügen.">
+        <textarea className="nf-input" rows={3} value={paste} placeholder="https://…/stundenplan/i.…" onChange={(e) => setPaste(e.target.value)} />
+      </Field>
+      {paste.trim() && !parsed && <p className="nf-msg warn">Das ist kein gültiger Stundenplan-Code.</p>}
+      {parsed && (
+        <>
+          <p className="nf-hint">
+            {parsed.courses.length} Fächer, {parsed.lessons.length} Blöcke{has ? ' – ersetzt deinen jetzigen Plan.' : '.'}
+          </p>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              noten.setTimetable(parsed)
+              onClose()
+            }}
+          >
+            Übernehmen
+          </button>
+        </>
+      )}
+    </Sheet>
+  )
+}
+
+function ImportView({ t }: { t: Timetable | null }) {
+  const st = useNoten()
+  const now = useNow()
+  const subs = st.subjects.filter((s) => s.periodId === st.activePeriod)
+  if (!t)
+    return (
+      <div className="page sch-page">
+        <header className="sch-head">
+          <p className="sch-eyebrow">Stundenplan</p>
+          <h1 className="sch-title">Link ungültig</h1>
+        </header>
+        <a className="btn btn-primary" href={nhref('stundenplan')}>
+          Zum Stundenplan
+        </a>
+      </div>
+    )
+  return (
+    <div className="page sch-page">
+      <header className="sch-head">
+        <p className="sch-eyebrow">Geteilter Stundenplan</p>
+        <h1 className="sch-title">Übernehmen?</h1>
+        <p className="tt-range">
+          {t.courses.length} Fächer · {t.lessons.length} Blöcke{st.timetable.lessons.length ? ' · ersetzt deinen jetzigen Plan' : ''}
+        </p>
+      </header>
+      <WeekGrid tt={t} subs={subs} exams={[]} monday={mondayOf(now)} now={now} />
+      <div className="sch-actions">
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => {
+            noten.setTimetable(t)
+            location.hash = nhref('stundenplan')
+          }}
+        >
+          Übernehmen
+        </button>
+        <a className="btn btn-ghost" href={nhref('stundenplan')}>
+          Abbrechen
+        </a>
+      </div>
+    </div>
+  )
+}
