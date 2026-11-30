@@ -30,13 +30,6 @@ function dialAngle(code: string) {
   return rot
 }
 
-const HEX = '0123456789ABCDEF'
-function hexLine(n: number) {
-  let s = ''
-  for (let i = 0; i < n; i++) s += HEX[Math.floor(Math.random() * 16)] + (i % 4 === 3 ? ' ' : '')
-  return s
-}
-
 export function Vault({ code, phase, failKey }: { code: string; phase: VaultPhase; failKey: number }) {
   const len = code.length
   const rot = dialAngle(code) + (phase === 'granted' || phase === 'leaving' ? 540 : 0)
@@ -147,22 +140,6 @@ export function Vault({ code, phase, failKey }: { code: string; phase: VaultPhas
         </g>
       </svg>
       <span key={failKey} className="v-fail" />
-    </div>
-  )
-}
-
-/** laufende Sicherheitszeile am unteren Rand */
-export function VaultTicker({ phase }: { phase: VaultPhase }) {
-  const [lines, setLines] = useState(() => [hexLine(48), hexLine(48)])
-  useEffect(() => {
-    const id = window.setInterval(() => setLines([hexLine(48), hexLine(48)]), phase === 'checking' ? 90 : 1400)
-    return () => window.clearInterval(id)
-  }, [phase])
-  return (
-    <div className="v-ticker" aria-hidden="true">
-      <span className="v-ticker-tag">PBKDF2 · SHA-256 · 150 000 RUNDEN</span>
-      <span className="v-ticker-hex">{lines[0]}</span>
-      <span className="v-ticker-hex dim">{lines[1]}</span>
     </div>
   )
 }

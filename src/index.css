@@ -3251,103 +3251,6 @@ select {
   }
 }
 
-/* Rahmen, Plakette, Laufzeile */
-.v-frame i {
-  position: absolute;
-  width: 26px;
-  height: 26px;
-  border: 1.5px solid rgba(125, 211, 252, 0.5);
-  pointer-events: none;
-  z-index: 1;
-}
-.v-frame i:nth-child(1) {
-  top: calc(14px + env(safe-area-inset-top));
-  left: 14px;
-  border-right: 0;
-  border-bottom: 0;
-}
-.v-frame i:nth-child(2) {
-  top: calc(14px + env(safe-area-inset-top));
-  right: 14px;
-  border-left: 0;
-  border-bottom: 0;
-}
-.v-frame i:nth-child(3) {
-  bottom: calc(14px + env(safe-area-inset-bottom));
-  left: 14px;
-  border-right: 0;
-  border-top: 0;
-}
-.v-frame i:nth-child(4) {
-  bottom: calc(14px + env(safe-area-inset-bottom));
-  right: 14px;
-  border-left: 0;
-  border-top: 0;
-}
-.v-badge {
-  position: fixed;
-  top: calc(24px + env(safe-area-inset-top));
-  right: 26px;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  font-size: 0.66rem;
-  letter-spacing: 0.18em;
-  color: #9db8d6;
-}
-.v-badge svg {
-  color: #7dd3fc;
-}
-.v-badge b {
-  font-weight: 600;
-  color: #7dd3fc;
-  padding: 3px 7px;
-  border: 1px solid rgba(125, 211, 252, 0.35);
-  border-radius: 4px;
-  animation: blink 1.6s ease-in-out infinite;
-}
-.gate.phase-denied .v-badge b {
-  color: #fb7185;
-  border-color: rgba(251, 113, 133, 0.5);
-}
-.gate.phase-granted .v-badge b,
-.gate.phase-leaving .v-badge b {
-  color: #6ee7a8;
-  border-color: rgba(110, 231, 168, 0.5);
-  animation: none;
-}
-.v-ticker {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: calc(22px + env(safe-area-inset-bottom));
-  z-index: 1;
-  display: flex;
-  justify-content: center;
-  gap: 18px;
-  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  font-size: 0.62rem;
-  letter-spacing: 0.14em;
-  color: rgba(157, 184, 214, 0.55);
-  white-space: nowrap;
-  overflow: hidden;
-  pointer-events: none;
-}
-.v-ticker-tag {
-  color: rgba(125, 211, 252, 0.75);
-}
-.v-ticker-hex.dim {
-  opacity: 0.45;
-}
-.gate.phase-leaving .v-ticker,
-.gate.phase-leaving .v-badge,
-.gate.phase-leaving .v-frame {
-  opacity: 0;
-  transition: opacity 0.35s ease;
-}
-
 /* Code-Zellen und Versuche */
 .code-cells {
   display: grid;
@@ -3387,17 +3290,6 @@ select {
   .gate.is-locked .gate-orb {
     width: min(80vw, 360px, 46vh);
   }
-  .v-ticker-hex.dim {
-    display: none;
-  }
-  .v-ticker {
-    gap: 10px;
-    font-size: 0.56rem;
-  }
-  .v-badge {
-    top: calc(26px + env(safe-area-inset-top));
-    right: 22px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .v-outer,
@@ -3409,12 +3301,231 @@ select {
 .gate.is-locked .gate-orb-fly {
   margin: 2.5vh 0 1.5vh;
 }
-@media (max-width: 520px) {
-  .v-badge span {
-    display: none;
+
+/* ============ Lila Eingang ============ */
+
+.gate-status.empty {
+  visibility: hidden;
+}
+.gate.portal-on .gate-orb-fly {
+  opacity: 0;
+  transform: scale(1.4);
+  transition: opacity 0.7s ease 0.15s, transform 1.1s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.gate.portal-on .gate-status,
+.gate.portal-on .gate-bar,
+.gate.portal-on .gate-word,
+.gate.portal-on .code-panel,
+.gate.portal-on .gate-cancel {
+  opacity: 0 !important;
+  transform: translateY(10px);
+  transition: opacity 0.4s ease, transform 0.4s ease;
+  pointer-events: none;
+}
+.portal {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  overflow: hidden;
+}
+.portal-bg {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background:
+    radial-gradient(60vmax 60vmax at 50% 50%, rgba(196, 140, 255, 0.55), transparent 60%),
+    radial-gradient(circle at 50% 50%, #7c3aed 0%, #4c1d95 30%, #24104f 62%, #0d0620 100%);
+}
+.portal-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 40vmin;
+  height: 40vmin;
+  margin: -20vmin 0 0 -20vmin;
+  border-radius: 50%;
+  border: 1.5px solid rgba(216, 180, 254, 0.75);
+  box-shadow: 0 0 24px rgba(192, 132, 252, 0.6), inset 0 0 24px rgba(192, 132, 252, 0.35);
+  opacity: 0;
+  animation: portal-ring 1.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.portal-ring.r2 {
+  animation-delay: 0.18s;
+  border-color: rgba(129, 140, 248, 0.7);
+}
+.portal-ring.r3 {
+  animation-delay: 0.36s;
+  border-width: 1px;
+}
+@keyframes portal-ring {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
   }
-  .v-ticker {
-    justify-content: flex-start;
-    padding-left: 48px;
+  20% {
+    opacity: 1;
   }
+  100% {
+    opacity: 0;
+    transform: scale(3.2);
+  }
+}
+.portal-burst {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.portal-shift .portal-burst,
+.portal-fly .portal-burst {
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+.portal-fly {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(88vw, 64vh, 620px);
+  height: min(88vw, 64vh, 620px);
+  translate: -50% -50%;
+  transform-origin: center;
+  will-change: transform;
+}
+.portal-grow {
+  position: absolute;
+  inset: 0;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+.portal-sphere {
+  position: absolute;
+  inset: 0;
+}
+.portal-sphere.blue {
+  opacity: 0;
+}
+
+/* ============ Code-Feld und Entsperren-Knopf ============ */
+
+.gate .hud {
+  display: none;
+}
+.code-panel {
+  padding: 22px 20px 18px;
+  border-radius: 24px;
+  background: linear-gradient(180deg, rgba(22, 44, 88, 0.5), rgba(8, 18, 42, 0.62));
+  border: 1px solid rgba(125, 211, 252, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 30px 70px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+.code-field {
+  min-height: 58px;
+  border-radius: 16px;
+  background: rgba(3, 10, 26, 0.6);
+  border: 1px solid rgba(125, 211, 252, 0.18);
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+.code-field:focus-within {
+  border-color: rgba(165, 180, 252, 0.7);
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.35), 0 0 0 4px rgba(129, 140, 248, 0.14);
+}
+.code-field input {
+  font-size: 1.15rem;
+  letter-spacing: 0.32em;
+}
+.code-go {
+  position: relative;
+  overflow: hidden;
+  min-height: 56px;
+  border-radius: 16px;
+  border: 0;
+  background: linear-gradient(120deg, #7dd3fc 0%, #93c5fd 35%, #a5b4fc 70%, #c4b5fd 100%);
+  background-size: 160% 100%;
+  color: #071530;
+  font-weight: 600;
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+  box-shadow: 0 14px 34px rgba(129, 140, 248, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  transition: background-position 0.6s ease, transform 0.15s ease, box-shadow 0.3s ease, opacity 0.3s;
+}
+.code-go:hover:not(:disabled) {
+  background-position: 100% 0;
+  box-shadow: 0 18px 44px rgba(167, 139, 250, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+.code-go:active:not(:disabled) {
+  transform: scale(0.985);
+}
+.code-go::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -60%;
+  width: 40%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  transform: skewX(-18deg);
+  animation: code-shine 3.6s ease-in-out infinite;
+}
+@keyframes code-shine {
+  0%,
+  55% {
+    left: -60%;
+  }
+  100% {
+    left: 130%;
+  }
+}
+.code-go svg {
+  box-sizing: content-box;
+  padding: 5px;
+  border-radius: 50%;
+  background: rgba(7, 21, 48, 0.12);
+}
+.code-go:disabled {
+  opacity: 0.55;
+}
+.code-go:disabled::before {
+  animation: none;
+}
+.gate.phase-checking .code-go {
+  opacity: 1;
+}
+.gate.phase-checking .code-go::after {
+  content: '';
+  width: 16px;
+  height: 16px;
+  margin-left: 4px;
+  border-radius: 50%;
+  border: 2px solid rgba(7, 21, 48, 0.25);
+  border-top-color: #071530;
+  animation: v-spin 0.7s linear infinite;
+}
+.gate.phase-granted .code-go,
+.gate.phase-leaving .code-go {
+  opacity: 1;
+  background: linear-gradient(120deg, #c4b5fd, #a78bfa, #8b5cf6);
+  color: #fff;
+}
+.gate.phase-granted .code-panel {
+  border-color: rgba(196, 181, 253, 0.5);
+}
+.code-cells {
+  margin: -2px 6px 2px;
+}
+.gate.phase-granted .code-cells i {
+  background: #c4b5fd;
+  box-shadow: 0 0 8px rgba(196, 181, 253, 0.8);
+}
+.code-tries {
+  color: rgba(251, 143, 143, 0.7);
+}
+
+.portal.on {
+  display: block;
+}
+.portal-sphere.off {
+  display: none;
 }

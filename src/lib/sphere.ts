@@ -1,3 +1,4 @@
+import { fontFor } from './scripts'
 /*
  * Parlix-Kugel: ein 3D-Netzwerk aus Knoten und Verbindungen, gerendert auf Canvas.
  * – Oberfläche (Fibonacci-Gitter) + inneres „neuronales“ Netz
@@ -23,6 +24,8 @@ export interface Detail {
   letters?: boolean
   /** eigener Zeichenvorrat statt Arabisch/Französisch */
   glyphs?: string[]
+  /** Wörter für die Knotenpunkte (Hubs) */
+  words?: string[]
 }
 
 /* Zeichenvorrat: Arabisch (mit Vokalzeichen), Darija-Sonderzeichen, Französisch, Latein */
@@ -254,7 +257,10 @@ export class SphereRenderer {
     if (detail.letters) {
       const r = mulberry32(7)
       this.glyphOf = Array.from({ length: graph.n }, (_, i) => {
-        if (detail.glyphs) return detail.glyphs[Math.floor(r() * detail.glyphs.length)]
+        if (detail.glyphs) {
+          if (detail.words && graph.hub[i] && !graph.inner[i] && r() < 0.7) return detail.words[Math.floor(r() * detail.words.length)]
+          return detail.glyphs[Math.floor(r() * detail.glyphs.length)]
+        }
         if (graph.hub[i] && !graph.inner[i] && r() < 0.75) return WORDS[Math.floor(r() * WORDS.length)]
         const x = r()
         const set = x < 0.5 ? AR : x < 0.7 ? AR_VOC : x < 0.82 ? DARIJA : x < 0.92 ? FR : LA
@@ -331,11 +337,17 @@ export class SphereRenderer {
     const S = 64
     const word = [...ch].length > 2
     const c = document.createElement('canvas')
-    c.width = word ? S * 2 : S
+    const ar = /[\u0600-\u06FF]/.test(ch)
+    const cjk = /[\u3040-\u30FF\u4E00-\u9FFF]/.test(ch)
+    const px = ar ? (word ? 34 : 40) : cjk ? 34 : word ? 28 : 36
+    const font = fontFor(ch, px)
+    // Breite nach dem echten Text (für Wörter und breite Schriften)
+    const probe = document.createElement('canvas').getContext('2d')!
+    probe.font = font
+    c.width = Math.max(S, Math.ceil(probe.measureText(ch).width + 22))
     c.height = S
     const x = c.getContext('2d')!
-    const ar = /[\u0600-\u06FF]/.test(ch)
-    x.font = ar ? `600 ${word ? 34 : 40}px "Noto Naskh Arabic", "Geeza Pro", serif` : `600 ${word ? 28 : 36}px Inter, system-ui, sans-serif`
+    x.font = font
     x.textAlign = 'center'
     x.textBaseline = 'middle'
     x.direction = ar ? 'rtl' : 'ltr'

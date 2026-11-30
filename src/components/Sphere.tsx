@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef } from 'react'
 import type { Detail } from '../lib/sphere'
 import { SphereRenderer, buildGraph, hexToRgb } from '../lib/sphere'
+import { WORLD_GLYPHS, WORLD_WORDS } from '../lib/scripts'
 
 const GRADE_GLYPHS = '1 2 3 4 5 6 1+ 2+ 3+ 4+ 1- 2- 3- 4- 15 14 13 12 11 10 9 8 7 Ø Ø ×2 ×2 ∑ % ½ ✓ A B'.split(' ')
 
-export const DETAILS: Record<'hero' | 'heroLite' | 'medium' | 'letters' | 'lettersLite' | 'mini' | 'grades' | 'gradesLite', Detail> = {
+export const DETAILS: Record<'hero' | 'heroLite' | 'medium' | 'letters' | 'lettersLite' | 'mini' | 'grades' | 'gradesLite' | 'world' | 'worldLite', Detail> = {
   hero: { surface: 820, inner: 300 },
   heroLite: { surface: 560, inner: 200, line: 1.1, node: 1.1 },
   medium: { surface: 360, inner: 120, line: 1.2, node: 1.2 },
@@ -12,6 +13,8 @@ export const DETAILS: Record<'hero' | 'heroLite' | 'medium' | 'letters' | 'lette
   lettersLite: { surface: 620, inner: 240, letters: true, line: 1.05, node: 1.05 },
   grades: { surface: 900, inner: 360, letters: true, glyphs: GRADE_GLYPHS },
   gradesLite: { surface: 620, inner: 240, letters: true, glyphs: GRADE_GLYPHS, line: 1.05, node: 1.05 },
+  world: { surface: 1000, inner: 380, letters: true, glyphs: WORLD_GLYPHS, words: WORLD_WORDS },
+  worldLite: { surface: 680, inner: 260, letters: true, glyphs: WORLD_GLYPHS, words: WORLD_WORDS, line: 1.05, node: 1.05 },
   mini: { surface: 150, inner: 30, line: 3, node: 5 },
 }
 
@@ -74,6 +77,7 @@ export function Sphere({
     if (detail === 'hero') return small ? 'heroLite' : 'hero'
     if (detail === 'letters') return small ? 'lettersLite' : 'letters'
     if (detail === 'grades') return small ? 'gradesLite' : 'grades'
+    if (detail === 'world') return small ? 'worldLite' : 'world'
     return detail
   }, [detail])
   const graph = useMemo(() => buildGraph(DETAILS[chosen]), [chosen])

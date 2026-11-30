@@ -3,14 +3,14 @@ import type { FormEvent } from 'react'
 import { checkCode, failedTries, registerFail, resetTries, setUnlocked } from '../lib/lock'
 import { Icon } from './Icon'
 import { Sphere } from './Sphere'
-import { Vault, VaultTicker } from './Vault'
+import { Vault } from './Vault'
+import { Portal } from './Portal'
 
 type Phase = 'charging' | 'code' | 'checking' | 'denied' | 'granted' | 'leaving' | 'cancel'
 
 const STEPS = [
-  { at: 0, text: 'Tresor wird geladen' },
-  { at: 0.34, text: 'Riegel werden geprüft' },
-  { at: 0.7, text: 'Verschlüsselung aktiv' },
+  { at: 0, text: 'Wird geladen' },
+  { at: 0.5, text: 'Fast bereit' },
 ]
 
 /**
@@ -34,6 +34,7 @@ export function Gate({ locked, onReveal, onDone, onCancel, quick }: { locked: bo
   const [flash, setFlash] = useState<{ key: number; kind: 'error' | 'success' }>({ key: 0, kind: 'success' })
   const [landed, setLanded] = useState(false)
   const [failKey, setFailKey] = useState(0)
+  const [portal, setPortal] = useState(false)
   const [tries, setTries] = useState(() => failedTries().count)
 
   // Header-Logo ausblenden, solange die Kugel hier ist – sie fliegt später dorthin
@@ -159,7 +160,9 @@ export function Gate({ locked, onReveal, onDone, onCancel, quick }: { locked: bo
       setPhase('granted')
       setMsg('')
       setFlash((f) => ({ key: f.key + 1, kind: 'success' }))
-      leave(1000)
+      // lila Eingang statt direktem Flug
+      done.current = true
+      window.setTimeout(() => setPortal(true), 380)
     } else {
       setFlash((fl) => ({ key: fl.key + 1, kind: 'error' }))
       setFailKey((k) => k + 1)
@@ -179,43 +182,34 @@ export function Gate({ locked, onReveal, onDone, onCancel, quick }: { locked: bo
   const charging = phase === 'charging'
   const status = charging
     ? step.text
-    : phase === 'granted' || (phase === 'leaving' && locked)
-      ? 'Tresor geöffnet'
-      : phase === 'checking'
-        ? 'Signatur wird geprüft'
-        : phase === 'denied'
-          ? 'Zugriff verweigert'
-          : !locked
-            ? 'Verbunden'
-            : 'Tresor versiegelt · Code erforderlich'
+    : phase === 'checking'
+      ? 'Wird geprüft'
+      : ''
 
   const energy = phase === 'granted' ? 2 : phase === 'leaving' ? 1.1 : phase === 'denied' ? 0.5 : phase === 'checking' ? 1.5 : 1
   const leaving = phase === 'leaving'
 
   return (
     <div
-      className={`gate phase-${phase} ${locked ? 'is-locked' : 'is-splash'}`}
+      className={`gate phase-${phase} ${locked ? 'is-locked' : 'is-splash'} ${portal ? 'portal-on' : ''}`}
       onClick={() => {
         if (!locked && charging) leave(0)
       }}
     >
       <div className="gate-bg" aria-hidden="true" />
       <div className="gate-grid" aria-hidden="true" />
-      {locked && (
-        <>
-          <div className="v-frame" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-            <i />
-          </div>
-          <div className="v-badge" aria-hidden="true">
-            <Icon name="lock" size={13} />
-            <span>TRESOR 01</span>
-            <b>{phase === 'granted' || leaving ? 'OFFEN' : 'VERSIEGELT'}</b>
-          </div>
-          <VaultTicker phase={phase} />
-        </>
+      {locked && phase !== 'charging' && (
+        <Portal
+          active={portal}
+          onFlight={() => {
+            setPhase('leaving')
+            window.setTimeout(() => document.documentElement.classList.remove('gate-hold'), 450)
+          }}
+          onLanded={() => {
+            document.documentElement.classList.remove('gate-active', 'gate-hold')
+            window.setTimeout(onDone, 300)
+          }}
+        />
       )}
       <div className="gate-inner">
         <div ref={flyRef} className={`gate-orb-fly ${landed ? 'landed' : ''}`}>
@@ -236,7 +230,7 @@ export function Gate({ locked, onReveal, onDone, onCancel, quick }: { locked: bo
           </div>
         </div>
 
-        <div className="gate-status" role="status" aria-live="polite">
+        <div className={`gate-status ${status ? '' : 'empty'}`} role="status" aria-live="polite">
           <span className="gate-status-dot" />
           <span>{status}</span>
           {charging && <span className="gate-pct">{String(Math.round(pct * 100)).padStart(3, '0')}%</span>}
