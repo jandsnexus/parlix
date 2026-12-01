@@ -10,7 +10,7 @@ import { TT_COLORS, minutes, mondayOf } from './noten'
 import { todayStr, uid } from './util'
 
 /** Adresse des Verbindungsservers (Cloudflare Worker). Leer = noch nicht eingerichtet. */
-export const UNTIS_PROXY_DEFAULT = ''
+export const UNTIS_PROXY_DEFAULT = 'https://parlix-untis.singhsamreen500.workers.dev'
 export const UNTIS_SCHOOL = { server: 'fos-fassbinder.webuntis.com', school: 'fos-fassbinder', label: 'R.W.Fassbinder FOS München' }
 
 const KEY = 'parlix:untis'

@@ -13,6 +13,8 @@ Er speichert und protokolliert nichts.
 3. Als Namen `parlix-untis` eingeben → **Deploy**.
 4. **Code bearbeiten / Edit code** öffnen, den ganzen Inhalt löschen und den Inhalt von
    `worker.js` aus diesem Ordner einfügen → **Deploy**.
+
+Aktuell eingerichtet: `https://parlix-untis.singhsamreen500.workers.dev` (in `src/lib/untis.ts` hinterlegt).
 5. Die Adresse kopieren, z. B. `https://parlix-untis.DEIN-NAME.workers.dev`.
 6. In Parlix: **Mehr → WebUntis → Verbindungsserver** die Adresse eintragen → Speichern.
    (Oder die Adresse in `src/lib/untis.ts` bei `UNTIS_PROXY_DEFAULT` eintragen – dann
