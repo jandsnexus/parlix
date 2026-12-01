@@ -270,7 +270,6 @@ select {
   z-index: 20;
   background: color-mix(in srgb, var(--bg) 82%, transparent);
   backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--line);
   transition: background-color 0.45s ease;
   padding-top: env(safe-area-inset-top);
@@ -325,7 +324,6 @@ select {
   padding: 5px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02));
   backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
   border: 1px solid rgba(255, 255, 255, 0.09);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 24px rgba(0, 0, 0, 0.25);
   border-radius: 999px;
@@ -487,7 +485,6 @@ select {
 .card {
   background: linear-gradient(160deg, color-mix(in srgb, var(--raised) 62%, transparent), color-mix(in srgb, var(--surface) 55%, transparent));
   backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 30px rgba(0, 0, 0, 0.18);
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -1975,7 +1972,6 @@ select {
 /* ============ Modul-Dock (unten) ============ */
 
 .module-dock {
-  -webkit-backdrop-filter: blur(14px);
   position: fixed;
   bottom: calc(14px + env(safe-area-inset-bottom));
   left: 50%;
@@ -2365,7 +2361,6 @@ select {
   border: 1px solid rgba(125, 211, 252, 0.16);
   border-radius: 18px;
   backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   opacity: 0;
   transform: translateY(14px);
   transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
@@ -2587,7 +2582,6 @@ select {
   overflow: hidden;
   background: linear-gradient(150deg, color-mix(in srgb, var(--mc) 16%, transparent), color-mix(in srgb, var(--surface) 55%, transparent) 70%);
   backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
   border-color: color-mix(in srgb, var(--mc) 24%, transparent);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 30px rgba(0, 0, 0, 0.18);
 }
@@ -2662,7 +2656,6 @@ select {
 .module-line {
   background: linear-gradient(150deg, color-mix(in srgb, var(--mc, var(--accent)) 8%, transparent), color-mix(in srgb, var(--surface) 55%, transparent) 70%);
   backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
 }
 
 /* Karten mit eigenem Farbton (Themen, Decks, Statistik) */
@@ -2731,6 +2724,8 @@ select {
 }
 .search-field input {
   flex: 1;
+  min-width: 0;
+  width: 100%;
   border: 0;
   background: transparent;
   outline: none;
@@ -3131,7 +3126,6 @@ select {
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--raised) 88%, transparent);
   backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--line-strong);
   font-weight: 600;
   text-align: center;
@@ -3573,7 +3567,6 @@ select {
   border: 1px solid rgba(125, 211, 252, 0.14);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 30px 70px rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
 }
 .code-field {
   min-height: 58px;
@@ -3678,3 +3671,58 @@ select {
 }
 
 
+
+/* Coach-Plan am Handy: Text bekommt die volle Breite, Zähler + „Los“ darunter */
+@media (max-width: 560px) {
+  .task-list li {
+    display: grid;
+    grid-template-columns: 32px 1fr auto;
+    column-gap: 12px;
+    row-gap: 10px;
+    align-items: center;
+  }
+  .task-list li .grow {
+    grid-column: 2 / -1;
+  }
+  .task-list li > .small {
+    grid-column: 2;
+  }
+  .task-list li > .btn {
+    grid-column: 3;
+  }
+}
+
+/* Tabs am Handy: passen in eine Zeile statt abgeschnitten zu werden */
+.tab-short {
+  display: none;
+}
+@media (max-width: 560px) {
+  .tabs {
+    width: 100%;
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .tab {
+    flex: 1 0 auto;
+    padding: 8px 12px;
+    font-size: 0.92rem;
+    white-space: nowrap;
+  }
+  .tab .tab-long {
+    display: none;
+  }
+  .tab .tab-short {
+    display: inline;
+  }
+}
+@media (max-width: 400px) {
+  .tabs {
+    gap: 2px;
+  }
+  .tab {
+    padding: 8px 10px;
+    font-size: 0.88rem;
+  }
+}

@@ -753,7 +753,7 @@ function Reader({
   onDelete: (f: FileMeta) => Promise<void>
 }) {
   const [i, setI] = useState(start)
-  const [sure, setSure] = useState(false)
+  const [sureAt, setSureAt] = useState<number | null>(null)
   const [dx, setDx] = useState(0)
   const touch = useRef<number | null>(null)
   const moved = useRef(0)
@@ -779,7 +779,8 @@ function Reader({
     }
   }, [items.length, onClose])
 
-  useEffect(() => setSure(false), [idx])
+  // „Sicher?“ gilt nur für die Seite, auf der es angetippt wurde
+  const sure = sureAt === idx
 
   if (!f) return null
   const go = (d: number) => setI((x) => Math.max(0, Math.min(items.length - 1, x + d)))
@@ -852,7 +853,7 @@ function Reader({
           type="button"
           className="btn btn-ghost nf-danger"
           onClick={async () => {
-            if (!sure) return setSure(true)
+            if (!sure) return setSureAt(idx)
             await onDelete(f)
             setI((x) => Math.max(0, Math.min(x, items.length - 2)))
           }}

@@ -20,14 +20,17 @@ export default function Builder({ lang }: { lang: Language }) {
       <div className="tabs" role="tablist">
         {(
           [
-            ...(lang.id === 'fr' ? [['lab', 'Satz-Labor']] : []),
-            ['build', 'Satz bauen'],
-            ['combine', 'Wörter kombinieren'],
-            ['errors', 'Fehler finden'],
-          ] as [Tab, string][]
-        ).map(([id, label]) => (
-          <button key={id} role="tab" aria-selected={tab === id} className={`tab ${tab === id ? 'active' : ''}`} onClick={() => setTab(id)}>
-            {label}
+            ...(lang.id === 'fr' ? [['lab', 'Satz-Labor', 'Labor']] : []),
+            ['build', 'Satz bauen', 'Bauen'],
+            ['combine', 'Wörter kombinieren', 'Kombinieren'],
+            ['errors', 'Fehler finden', 'Fehler'],
+          ] as [Tab, string, string][]
+        ).map(([id, label, short]) => (
+          <button key={id} role="tab" aria-selected={tab === id} aria-label={label} className={`tab ${tab === id ? 'active' : ''}`} onClick={() => setTab(id)}>
+            <span className="tab-long">{label}</span>
+            <span className="tab-short" aria-hidden="true">
+              {short}
+            </span>
           </button>
         ))}
       </div>

@@ -62,7 +62,7 @@ export function Kalender() {
   const selP = pDays.get(sel)
   const selEntry = entryOn(sel)
   const upcoming = exams.filter((e) => !e.gradeId && daysUntil(e.date) >= 0).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8)
-  const past = exams.filter((e) => daysUntil(e.date) < 0 || (e.gradeId && daysUntil(e.date) === 0)).sort((a, b) => b.date.localeCompare(a.date))
+  const past = exams.filter((e) => daysUntil(e.date) < 0 || !!e.gradeId).sort((a, b) => b.date.localeCompare(a.date))
   const missingCount = past.filter((e) => !e.gradeId && e.kind !== 'Sonstiges').length
   const [allPast, setAllPast] = useState(false)
   const pastShown = allPast ? past : past.slice(0, 6)

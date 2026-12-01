@@ -221,6 +221,17 @@ export class Galaxy {
     this.x = this.ov.getContext('2d')!
     this.gl = this.cv.getContext('webgl', { alpha: false, antialias: false, powerPreference: interactive ? 'high-performance' : 'low-power' })
     if (this.gl) this.initGL(this.gl)
+    // iOS wirft den WebGL-Kontext manchmal weg (App im Hintergrund) – dann neu aufbauen statt schwarz zu bleiben
+    this.cv.addEventListener('webglcontextlost', (e) => e.preventDefault())
+    this.cv.addEventListener('webglcontextrestored', () => {
+      const gl = this.cv.getContext('webgl')
+      if (!gl) return
+      this.gl = gl
+      this.prog = null
+      this.initGL(gl)
+      gl.viewport(0, 0, this.cv.width, this.cv.height)
+      this.start()
+    })
     this.ro = new ResizeObserver(() => this.resize())
     this.ro.observe(host)
     this.io = new IntersectionObserver(([e]) => {
@@ -229,6 +240,8 @@ export class Galaxy {
     })
     this.io.observe(host)
     if (interactive) this.bind()
+    // nach dem Zurückkehren in die App weiterlaufen (rAF stoppt im Hintergrund)
+    document.addEventListener('visibilitychange', this.onVis)
     this.resize()
     this.nextShot = performance.now() + 900 + Math.random() * 1500
     this.start()
@@ -426,7 +439,15 @@ export class Galaxy {
     this.start()
   }
 
+  private onVis = () => {
+    if (!document.hidden) {
+      this.last = performance.now()
+      this.start()
+    }
+  }
+
   destroy() {
+    document.removeEventListener('visibilitychange', this.onVis)
     cancelAnimationFrame(this.raf)
     this.ro.disconnect()
     this.io.disconnect()

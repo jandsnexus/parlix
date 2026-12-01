@@ -8,6 +8,7 @@ import type { FileMeta, NotenState } from '../../lib/noten'
 import { blobToDataUrl, clearBlobs, dataUrlToBlob, getBlob, putBlob, sizeText } from '../../lib/files'
 import { markSystemDialog } from '../../lib/sysdialog'
 import { toast } from '../../lib/toast'
+import { todayStr } from '../../lib/util'
 
 const LANG_KEY = 'parlix:v1'
 
@@ -90,7 +91,7 @@ export function DatenSection() {
       }
       const json = JSON.stringify({ app: 'parlix-schule', version: 2, exported: new Date().toISOString(), data: getNoten(), lang, files: out })
       const blob = new Blob([json], { type: 'application/json' })
-      const name = `Parlix-Sicherung-${new Date().toISOString().slice(0, 10)}.json`
+      const name = `Parlix-Sicherung-${todayStr()}.json`
       const how = await deliver(blob, name)
       if (how === 'cancelled') setMsg('Abgebrochen – es wurde nichts gespeichert.')
       else {
