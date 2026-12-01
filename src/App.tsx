@@ -112,7 +112,8 @@ const RELOCK_AFTER_MS = 60_000
 // Parlix startet immer im Schulbereich. Die Sprachen sind versteckt und brauchen den Code.
 {
   const h = window.location.hash
-  if (h === '' || h === '#' || h === '#/') history.replaceState(null, '', '#/noten')
+  // Beim Öffnen immer auf die Übersicht (auch wenn zuletzt ein anderer Tab offen war)
+  if (h === '' || h === '#' || h === '#/' || h.startsWith('#/noten/')) history.replaceState(null, '', '#/noten')
 }
 
 export default function App() {
@@ -130,7 +131,10 @@ export default function App() {
     const replay = () => {
       if (!window.location.hash.startsWith('#/noten')) return
       if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-      if (document.querySelector('.sheet-layer, .sch-viewer')) return
+      if (document.querySelector('.sheet-layer, .sch-viewer, .rd')) return
+      // zurück in der App: zur Übersicht, dann der Auftakt
+      if (window.location.hash !== '#/noten') window.location.hash = '#/noten'
+      window.scrollTo(0, 0)
       setIntro((k) => (k ?? 0) + 1)
     }
     const onVis = () => {
