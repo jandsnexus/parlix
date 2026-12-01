@@ -219,7 +219,7 @@ export function Gate({ locked, onReveal, onDone, onCancel, quick }: { locked: bo
         <div ref={flyRef} className={`gate-orb-fly ${landed ? 'landed' : ''}`}>
           <div ref={orbRef} className="gate-orb">
             <Sphere
-              detail="letters"
+              detail={locked ? "hero" : "letters"}
               introStart={start}
               introDuration={duration}
               energy={energy}

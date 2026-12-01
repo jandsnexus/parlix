@@ -19,18 +19,24 @@ const Gate = lazy(() => import('./components/Gate').then((m) => ({ default: m.Ga
 
 const THEME_COLORS = { de: '#06122B', fusha: '#061A10', fr: '#031B2E', darija: '#1A0507', noten: '#0F1522' }
 
-function Shell() {
+function Shell({ unlocked }: { unlocked: boolean }) {
   const route = useRoute()
   const isNoten = route.area === 'noten'
-  const theme = isNoten ? 'noten' : (route.lang ?? 'de')
+  // Gesperrt: nichts vom Sprachbereich verraten – weder Inhalt noch Farbe noch Titel
+  const hidden = !isNoten && !unlocked
+  const theme = isNoten || hidden ? 'noten' : (route.lang ?? 'de')
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLORS[theme])
+    if (hidden) {
+      document.title = 'Parlix'
+      return
+    }
     const l = isNoten ? 'Schule' : route.lang ? LANGUAGES[route.lang].name : null
     const m = isNoten ? NOTEN_DOCK.find((d) => d.view === route.view)?.label : route.module ? MODULES.find((x) => x.id === route.module)?.name : null
     document.title = ['Parlix', l, m].filter(Boolean).join(' · ')
-  }, [theme, route.lang, route.module, isNoten, route.view])
+  }, [theme, route.lang, route.module, isNoten, route.view, hidden])
 
   if (isNoten) {
     const active = route.view === 'fach' ? undefined : route.view
@@ -53,6 +59,8 @@ function Shell() {
     )
   }
 
+  // Hinter der Code-Sperre bleibt die Fläche leer – auch beim Zurück zur Schule blitzt nichts auf
+  if (hidden) return <div className="area-loading" aria-hidden="true" />
   return <LangArea route={route} />
 }
 
@@ -163,7 +171,7 @@ export default function App() {
   return (
     <>
       <Suspense fallback={<div className="area-loading" />}>
-        <Shell />
+        <Shell unlocked={unlocked} />
       </Suspense>
       <Morph />
       <Toaster />

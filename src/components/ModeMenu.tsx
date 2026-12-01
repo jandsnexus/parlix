@@ -106,14 +106,14 @@ export function ModeMenu({ area }: { area: 'lang' | 'noten' }) {
             <Icon name={isUnlocked() ? 'globe' : 'lock'} size={22} />
           </span>
           <span className="mode-text">
-            <strong>Sprachen</strong>
+            <strong>{isUnlocked() ? 'Sprachen' : 'Unbekannt'}</strong>
             <span className="mode-sub">
               {isUnlocked() ? (
                 <>
                   <i className="d-fusha" /> Fuṣḥā <i className="d-fr" /> Französisch <i className="d-darija" /> Darija
                 </>
               ) : (
-                'Mit Zugangscode'
+                'Gesperrt'
               )}
             </span>
           </span>
