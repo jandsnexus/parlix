@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { imagesToPdf, openPrintDialog, sharePdf } from '../../lib/print'
 import type { DragEvent } from 'react'
 import { Icon } from '../../components/Icon'
 import type { FileMeta, Praktikum, PraktikumEntry, PraktikumPhase } from '../../lib/noten'
@@ -509,6 +511,22 @@ function Page({ f, n, onOpen }: { f: FileMeta; n: string; onOpen: () => void }) 
   )
 }
 
+/** unsichtbar auf dem Bildschirm, beim Drucken: jede Seite auf ein A4-Blatt */
+function PrintPages({ files }: { files: FileMeta[] }) {
+  return createPortal(
+    <div className="print-root" aria-hidden="true">
+      {files.map((f) => (
+        <PrintPage key={f.id} f={f} />
+      ))}
+    </div>,
+    document.body,
+  )
+}
+function PrintPage({ f }: { f: FileMeta }) {
+  const url = useBlobUrl(f.id)
+  return <div className="print-page">{url && <img src={url} alt="" />}</div>
+}
+
 function Bericht({ ph, busy, onAdd, onRemove }: { ph: PraktikumPhase; busy: boolean; onAdd: (l: FileList | null, k: FileMeta['kind']) => Promise<void>; onRemove: (f: FileMeta) => Promise<void> }) {
   const coverIn = useRef<HTMLInputElement>(null)
   const pagesIn = useRef<HTMLInputElement>(null)
@@ -519,6 +537,22 @@ function Bericht({ ph, busy, onAdd, onRemove }: { ph: PraktikumPhase; busy: bool
   const all = [...(cover ? [cover] : []), ...pages]
   const coverUrl = useBlobUrl(cover?.id)
   const firstUrl = useBlobUrl((cover ?? pages[0])?.id)
+  const [printHelp, setPrintHelp] = useState(false)
+  const [pdf, setPdf] = useState<Blob | null>(null)
+  const doPrint = async () => {
+    setPrintHelp(false)
+    const ok = await openPrintDialog()
+    if (ok) return
+    // Ausweg, falls das Gerät das Druckfenster nicht öffnet: PDF vorbereiten
+    setPrintHelp(true)
+    setPdf(null)
+    try {
+      const blobs = (await Promise.all(all.map((f) => getBlob(f.id).catch(() => undefined)))).filter((b): b is Blob => Boolean(b))
+      setPdf(await imagesToPdf(blobs))
+    } catch {
+      setPrintHelp(false)
+    }
+  }
   const empty = !cover && pages.length === 0
 
   /** Seite innerhalb der Liste verschieben */
@@ -570,9 +604,22 @@ function Bericht({ ph, busy, onAdd, onRemove }: { ph: PraktikumPhase; busy: bool
             <span className="rp-book-meta">
               {[cover ? 'Deckblatt' : '', pages.length ? `${pages.length} ${pages.length === 1 ? 'Seite' : 'Seiten'}` : ''].filter(Boolean).join(' + ')}
             </span>
-            <button type="button" className="btn btn-primary" onClick={() => setReader(0)}>
-              Durchblättern <Icon name="next" size={16} />
-            </button>
+            <div className="rp-book-actions">
+              <button type="button" className="btn btn-primary" onClick={() => setReader(0)}>
+                Durchblättern <Icon name="next" size={16} />
+              </button>
+              <button type="button" className="rp-print" onClick={() => void doPrint()} aria-label="Bericht drucken" title="Bericht drucken">
+                <Icon name="printer" size={20} />
+              </button>
+            </div>
+            {printHelp && (
+              <div className="rp-print-help">
+                <span>Kein Druckfenster erschienen?</span>
+                <button type="button" className="nf-link" disabled={!pdf} onClick={() => pdf && void sharePdf(pdf, `Praktikumsbericht ${phaseName(ph)}.pdf`)}>
+                  {pdf ? 'Über „Teilen“ drucken' : 'PDF wird erstellt …'}
+                </button>
+              </div>
+            )}
             {!cover && <span className="rp-book-hint">Tipp: Über „Bearbeiten“ ein Deckblatt hinzufügen.</span>}
           </div>
         </div>
@@ -654,6 +701,7 @@ function Bericht({ ph, busy, onAdd, onRemove }: { ph: PraktikumPhase; busy: bool
         </div>
       )}
 
+      {!edit && !empty && <PrintPages files={all} />}
       {reader != null && all.length > 0 && (
         <Reader
           items={all}

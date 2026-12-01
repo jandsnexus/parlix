@@ -4629,3 +4629,82 @@ a,
     display: none;
   }
 }
+
+/* ============ Bericht drucken ============ */
+.rp-book-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.rp-print {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  border: 1px solid rgba(216, 196, 160, 0.35);
+  background: rgba(216, 196, 160, 0.08);
+  color: var(--accent);
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, transform 0.15s;
+}
+.rp-print:hover {
+  background: rgba(216, 196, 160, 0.16);
+  border-color: rgba(216, 196, 160, 0.6);
+}
+.rp-print:active {
+  transform: scale(0.96);
+}
+.rp-print-help {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 8px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.print-root {
+  display: none;
+}
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+  html,
+  body {
+    background: #fff !important;
+    background-image: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  body > *:not(.print-root) {
+    display: none !important;
+  }
+  .print-root {
+    display: block !important;
+  }
+  .print-page {
+    width: 210mm;
+    height: 296mm;
+    box-sizing: border-box;
+    padding: 7mm;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    break-after: page;
+    page-break-after: always;
+    break-inside: avoid;
+  }
+  .print-page:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+  .print-page img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+}
