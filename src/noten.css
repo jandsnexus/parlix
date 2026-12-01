@@ -7427,3 +7427,83 @@ button.tt-lesson {
 .tt-cell .tt-flag.chg {
   color: #ffe2b0;
 }
+
+/* ================= WebUntis-Tab: dunkles Weinrot statt hell ================= */
+.un {
+  --un-ink: #f7e9ef;
+  --un-plum: #ffd9e6;
+  --un-wine: #b3264f;
+  --un-wine-2: #c9325f;
+  --un-rose: rgba(255, 196, 216, 0.13);
+  --un-mute: #c8a6b4;
+  --un-line: rgba(255, 196, 216, 0.14);
+  background:
+    radial-gradient(120% 80% at 15% 0%, rgba(201, 50, 95, 0.35), transparent 60%),
+    radial-gradient(90% 70% at 100% 100%, rgba(120, 20, 55, 0.45), transparent 65%),
+    linear-gradient(165deg, #4a1027 0%, #2c0a18 55%, #1a0610 100%);
+  border: 1px solid rgba(255, 170, 200, 0.16);
+  box-shadow: 0 24px 60px rgba(40, 5, 18, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.un-badge {
+  background: linear-gradient(145deg, #d43d6b, #7a1438);
+  color: #fff0f5;
+  box-shadow: 0 8px 24px rgba(212, 61, 107, 0.35);
+}
+.un-state {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--un-mute);
+}
+.un-state.on {
+  background: rgba(63, 178, 127, 0.18);
+  color: #9be6c3;
+}
+.un-card {
+  background: rgba(255, 255, 255, 0.055);
+  border-color: var(--un-line);
+  box-shadow: none;
+}
+.un-field input,
+.un-proxy input {
+  background: rgba(0, 0, 0, 0.25);
+  border-color: rgba(255, 196, 216, 0.16);
+  color: var(--un-ink);
+}
+.un-field input:focus,
+.un-proxy input:focus {
+  background: rgba(0, 0, 0, 0.35);
+  border-color: #e0567f;
+}
+.un-field input::placeholder,
+.un-proxy input::placeholder {
+  color: rgba(200, 166, 180, 0.6);
+}
+.un-btn.ghost {
+  background: var(--un-rose);
+  color: var(--un-plum);
+}
+.un-error {
+  background: rgba(239, 68, 68, 0.16);
+  color: #ffc4c4;
+}
+.un-note.warn {
+  background: rgba(245, 158, 11, 0.14);
+  color: #ffdca0;
+}
+.un-facts svg {
+  color: #f08aab;
+}
+.un-stats > div,
+.un-list li {
+  background: rgba(255, 255, 255, 0.05);
+}
+.un-when b,
+.un-stats b {
+  color: var(--un-plum);
+}
+.un-link {
+  color: #ff8a9e;
+}
+.mehr-tabs button.untis.on {
+  background: linear-gradient(135deg, #8a1c45, #4a1027);
+  color: #ffe4ee;
+}
