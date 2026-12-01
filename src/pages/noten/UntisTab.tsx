@@ -1,0 +1,273 @@
+/* Einstellungen → Tab „WebUntis“ – bewusst im hellen Untis-Look,
+ * weil hier eine andere Plattform mit Parlix verbunden wird. */
+import { useState } from 'react'
+import { Icon } from '../../components/Icon'
+import { dateText, noten, useNoten } from '../../lib/noten'
+import { toast } from '../../lib/toast'
+import { UNTIS_SCHOOL, baseTimetable, changes, connect, disconnect, setProxy, sync, useUntis } from '../../lib/untis'
+
+const ago = (t: number) => {
+  const m = Math.round((Date.now() - t) / 60000)
+  if (m < 1) return 'gerade eben'
+  if (m < 60) return `vor ${m} Min.`
+  const h = Math.round(m / 60)
+  return h < 24 ? `vor ${h} Std.` : `am ${new Date(t).toLocaleDateString('de-DE')}`
+}
+
+export function UntisTab() {
+  const u = useUntis()
+  const st = useNoten()
+  const [user, setUser] = useState('')
+  const [pass, setPass] = useState('')
+  const [show, setShow] = useState(false)
+  const [adv, setAdv] = useState(!u.proxy)
+  const [proxyDraft, setProxyDraft] = useState(u.proxy)
+  const [sure, setSure] = useState(false)
+  const acc = u.account
+  const ch = changes(u.data)
+
+  const takeBase = () => {
+    if (!u.data) return
+    const tt = baseTimetable(u.data, st.timetable.slots)
+    if (!tt) return toast('Keine Stunden gefunden', { sub: 'In dieser Woche liefert WebUntis keinen Unterricht.' })
+    const before = noten.snapshot()
+    noten.setTimetable(tt)
+    toast('Stundenplan übernommen', { sub: `${tt.courses.length} Fächer aus WebUntis`, icon: 'check', undo: () => noten.restore(before) })
+  }
+
+  return (
+    <div className="un">
+      <header className="un-head">
+        <span className="un-badge" aria-hidden="true">
+          <Icon name="calendar" size={22} />
+        </span>
+        <div>
+          <p className="un-kicker">Verbundene Plattform</p>
+          <h2>WebUntis</h2>
+          <p className="un-school">{UNTIS_SCHOOL.label}</p>
+        </div>
+        <span className={`un-state ${acc ? 'on' : ''}`}>{acc ? 'Verbunden' : 'Nicht verbunden'}</span>
+      </header>
+
+      {!acc ? (
+        <section className="un-card">
+          <h3>Mit deinem WebUntis-Konto anmelden</h3>
+          <p className="un-text">Dann holt Parlix deinen echten Stundenplan mit Ausfällen, Vertretungen und Raumänderungen – und die Durchsagen der Schule. Persönliche Nachrichten bleiben draußen.</p>
+          <form
+            className="un-form"
+            onSubmit={async (e) => {
+              e.preventDefault()
+              const ok = await connect(user.trim(), pass)
+              if (ok) {
+                setPass('')
+                toast('Mit WebUntis verbunden', { sub: 'Dein Stundenplan wird jetzt automatisch aktualisiert.', icon: 'check' })
+              }
+            }}
+          >
+            <label className="un-field">
+              <span>Benutzername</span>
+              <input value={user} onChange={(e) => setUser(e.target.value)} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} required />
+            </label>
+            <label className="un-field">
+              <span>Passwort</span>
+              <span className="un-pass">
+                <input type={show ? 'text' : 'password'} value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="current-password" required />
+                <button type="button" onClick={() => setShow(!show)} aria-label={show ? 'Passwort verbergen' : 'Passwort anzeigen'}>
+                  <Icon name={show ? 'eye-off' : 'eye'} size={18} />
+                </button>
+              </span>
+            </label>
+            {u.error && (
+              <p className="un-error" role="alert">
+                {u.error}
+              </p>
+            )}
+            <button type="submit" className="un-btn" disabled={u.syncing || !user.trim() || !pass || !u.proxy}>
+              {u.syncing ? 'Verbinde …' : 'Verbinden'}
+            </button>
+            {!u.proxy && <p className="un-note warn">Fast fertig: Der Parlix-Verbindungsserver wird gerade eingerichtet. Danach kannst du dich hier anmelden.</p>}
+          </form>
+          <ul className="un-facts">
+            <li>
+              <Icon name="lock" size={15} /> Benutzername und Passwort bleiben nur auf diesem Handy – nicht in der Sicherungsdatei.
+            </li>
+            <li>
+              <Icon name="check" size={15} /> Parlix liest nur. Es wird nichts in WebUntis geändert.
+            </li>
+            <li>
+              <Icon name="x" size={15} /> Jederzeit trennen – dann ist alles wieder gelöscht.
+            </li>
+          </ul>
+        </section>
+      ) : (
+        <>
+          <section className="un-card">
+            <div className="un-row">
+              <div>
+                <h3>Angemeldet als {acc.user}</h3>
+                <p className="un-text">{u.syncing ? 'Wird aktualisiert …' : u.data ? `Zuletzt aktualisiert ${ago(u.data.fetched)}` : 'Noch keine Daten'}</p>
+              </div>
+              <button type="button" className="un-btn ghost" disabled={u.syncing} onClick={() => void sync(true)}>
+                <Icon name="refresh" size={16} /> {u.syncing ? '…' : 'Aktualisieren'}
+              </button>
+            </div>
+            {u.error && (
+              <p className="un-error" role="alert">
+                {u.error}
+              </p>
+            )}
+            <div className="un-stats">
+              <div>
+                <b>{u.data?.periods.length ?? 0}</b>
+                <span>Stunden in 2 Wochen</span>
+              </div>
+              <div>
+                <b>{ch.filter((c) => c.kind === 'cancelled').length}</b>
+                <span>Ausfälle</span>
+              </div>
+              <div>
+                <b>{ch.filter((c) => c.kind === 'changed').length}</b>
+                <span>Änderungen</span>
+              </div>
+              <div>
+                <b>{u.data?.news.length ?? 0}</b>
+                <span>Durchsagen heute</span>
+              </div>
+            </div>
+          </section>
+
+          {ch.length > 0 && (
+            <section className="un-card">
+              <h3>Ausfälle & Änderungen</h3>
+              <ul className="un-list">
+                {ch.slice(0, 12).map((c) => (
+                  <li key={`${c.date}${c.start}${c.subject}`} className={c.kind}>
+                    <span className="un-when">
+                      <b>{dateText(c.date, { weekday: 'short', day: 'numeric', month: 'numeric' })}</b>
+                      <span>
+                        {c.start}–{c.end}
+                      </span>
+                    </span>
+                    <span className="un-what">
+                      <strong>{c.subject}</strong>
+                      <span>{c.kind === 'cancelled' ? c.text || 'Entfällt' : c.text}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <section className="un-card">
+            <h3>Stundenplan in Parlix</h3>
+            <p className="un-text">Ausfälle und Änderungen erscheinen automatisch im Stundenplan und auf der Übersicht. Du kannst außerdem deinen Grundplan aus WebUntis übernehmen – dann musst du nichts mehr eintippen.</p>
+            <button type="button" className="un-btn" disabled={!u.data} onClick={takeBase}>
+              Grundplan übernehmen
+            </button>
+          </section>
+
+          <section className="un-card">
+            {sure ? (
+              <div className="un-row">
+                <p className="un-text">Verbindung trennen? Benutzername, Passwort und die WebUntis-Daten werden von diesem Handy gelöscht.</p>
+                <button
+                  type="button"
+                  className="un-btn danger"
+                  onClick={() => {
+                    disconnect()
+                    setSure(false)
+                    toast('WebUntis getrennt', { sub: 'Alle WebUntis-Daten sind von diesem Gerät gelöscht.' })
+                  }}
+                >
+                  Trennen
+                </button>
+              </div>
+            ) : (
+              <button type="button" className="un-link" onClick={() => setSure(true)}>
+                Verbindung trennen
+              </button>
+            )}
+          </section>
+        </>
+      )}
+
+      <details className="un-adv" open={adv} onToggle={(e) => setAdv((e.target as HTMLDetailsElement).open)}>
+        <summary>Verbindungsserver</summary>
+        <p className="un-text">WebUntis erlaubt keine direkten Anfragen von Webseiten. Deshalb läuft die Verbindung über einen kleinen Parlix-Server, der nur an die RWF-FOS weiterleitet und nichts speichert.</p>
+        <form
+          className="un-proxy"
+          onSubmit={(e) => {
+            e.preventDefault()
+            setProxy(proxyDraft)
+            toast(proxyDraft.trim() ? 'Server gespeichert' : 'Server entfernt')
+          }}
+        >
+          <input value={proxyDraft} placeholder="https://parlix-untis.….workers.dev" onChange={(e) => setProxyDraft(e.target.value)} inputMode="url" autoCapitalize="none" spellCheck={false} aria-label="Adresse des Verbindungsservers" />
+          <button type="submit" className="un-btn ghost">
+            Speichern
+          </button>
+        </form>
+        <p className="un-note">
+          {UNTIS_SCHOOL.server} · Schule „{UNTIS_SCHOOL.school}“
+        </p>
+      </details>
+    </div>
+  )
+}
+
+/** Übersicht: Ausfälle/Änderungen der nächsten Tage + Durchsagen aus WebUntis */
+export function UntisToday() {
+  const u = useUntis()
+  const [openNews, setOpenNews] = useState<string | null>(null)
+  if (!u.account || !u.data) return null
+  const today = new Date()
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  const until = iso(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 3))
+  const ch = changes(u.data).filter((c) => c.date <= until)
+  const news = u.data.news
+  if (!ch.length && !news.length) return null
+  const dayLabel = (d: string) => (d === iso(today) ? 'Heute' : d === iso(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1)) ? 'Morgen' : dateText(d, { weekday: 'long' }))
+  return (
+    <section className="ut">
+      <header className="ut-head">
+        <span className="ut-dot" />
+        <strong>WebUntis</strong>
+        <span>{u.syncing ? 'aktualisiert …' : `aktualisiert ${ago(u.data.fetched)}`}</span>
+      </header>
+      {news.length > 0 && (
+        <ul className="ut-news">
+          {news.map((n) => (
+            <li key={n.id}>
+              <button type="button" aria-expanded={openNews === n.id} onClick={() => setOpenNews(openNews === n.id ? null : n.id)}>
+                <Icon name="speaker" size={16} />
+                <span>
+                  <strong>{n.subject || 'Durchsage'}</strong>
+                  {openNews !== n.id && n.text && <span className="ut-preview">{n.text}</span>}
+                </span>
+              </button>
+              {openNews === n.id && n.text && <p className="ut-text">{n.text}</p>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {ch.length > 0 && (
+        <ul className="ut-changes">
+          {ch.slice(0, 5).map((c) => (
+            <li key={`${c.date}${c.start}${c.subject}`} className={c.kind}>
+              <span className="ut-tag">{c.kind === 'cancelled' ? 'Entfall' : 'Änderung'}</span>
+              <span className="ut-what">
+                <strong>
+                  {dayLabel(c.date)} · {c.subject}
+                </strong>
+                <span>
+                  {c.start}–{c.end}
+                  {c.text && c.text !== 'Entfällt' ? ` · ${c.text}` : ''}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}

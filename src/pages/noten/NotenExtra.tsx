@@ -37,6 +37,8 @@ import { isUnlocked } from '../../lib/lock'
 import { Empty, GradePicker, Seg } from './Sheets'
 import { DatenSection } from './Backup'
 import { SchoolInfo } from './SchoolInfo'
+import { UntisTab } from './UntisTab'
+import { useUntis } from '../../lib/untis'
 import { SchoolCard } from './Noten'
 
 function Head({ eyebrow, title }: { eyebrow: string; title: string }) {
@@ -610,9 +612,12 @@ export function LineChart({ points, system }: { points: { date: string; value: n
 
 export function Mehr({ focus }: { focus?: string } = {}) {
   const st = useNoten()
+  const untis = useUntis()
+  const [tabPick, setTab] = useState<'parlix' | 'untis' | null>(null)
+  const tab = tabPick ?? (focus === 'untis' ? 'untis' : 'parlix')
   // Link „Deine Schule“ aus der Übersicht: direkt dorthin scrollen
   useEffect(() => {
-    if (focus) window.setTimeout(() => document.getElementById(focus)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80)
+    if (focus && focus !== 'untis') window.setTimeout(() => document.getElementById(focus)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80)
   }, [focus])
   const [name, setName] = useState('')
   const [sys, setSys] = useState<System>('noten')
@@ -626,6 +631,20 @@ export function Mehr({ focus }: { focus?: string } = {}) {
   return (
     <div className="page sch-page">
       <Head eyebrow="Mehr" title="Einstellungen" />
+
+      <div className="mehr-tabs" role="tablist" aria-label="Bereich">
+        <button type="button" role="tab" aria-selected={tab === 'parlix'} className={tab === 'parlix' ? 'on' : ''} onClick={() => setTab('parlix')}>
+          Parlix
+        </button>
+        <button type="button" role="tab" aria-selected={tab === 'untis'} className={`untis ${tab === 'untis' ? 'on' : ''}`} onClick={() => setTab('untis')}>
+          <i className={untis.account ? 'on' : ''} /> WebUntis
+        </button>
+      </div>
+
+      {tab === 'untis' ? (
+        <UntisTab />
+      ) : (
+        <>
 
       <div className="mehr-tools">
         <a className="mehr-tool" href={nhref('statistik')}>
@@ -824,6 +843,8 @@ export function Mehr({ focus }: { focus?: string } = {}) {
         <button type="button" className="btn btn-ghost sch-lock" onClick={() => window.dispatchEvent(new Event('parlix:lock'))}>
           <Icon name="lock" size={16} /> Sprachen sperren
         </button>
+      )}
+        </>
       )}
     </div>
   )

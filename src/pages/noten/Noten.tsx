@@ -38,6 +38,8 @@ import { Rechner, Statistik, Mehr, LineChart } from './NotenExtra'
 import { ImportWelcome } from './Backup'
 import { SCHOOL, fpaGroup } from '../../data/school'
 import { FerienHint } from './SchoolInfo'
+import { UntisToday } from './UntisTab'
+import { startAutoSync } from '../../lib/untis'
 
 export const NOTEN_DOCK = [
   { view: undefined, label: 'Übersicht', icon: 'grade' },
@@ -194,6 +196,8 @@ function useToday() {
 
 function Overview() {
   const st = useNoten()
+  // WebUntis (falls verbunden) beim Öffnen der Übersicht aktualisieren
+  useEffect(() => startAutoSync(), [])
   const pc = calcPeriod(st)
   const sys = pc.period.system
   const t = st.settings.tendency
@@ -276,6 +280,7 @@ function Overview() {
       {!st.school.student && <SchoolCard />}
       {subs.length === 0 && <QuickStart system={sys} onCustom={() => setOpen({ kind: 'subject', subject: noten.newSubject() })} />}
 
+      <UntisToday />
       <TodayPlan />
 
       {soon.length > 0 && (

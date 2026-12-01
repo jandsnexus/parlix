@@ -8,6 +8,8 @@ import { todayStr, uid } from '../../lib/util'
 import { DeleteButton, Empty, Field, Sheet } from './Sheets'
 import { markSystemDialog } from '../../lib/sysdialog'
 import { toast } from '../../lib/toast'
+import type { BlockInfo, UntisData } from '../../lib/untis'
+import { blockInfo, useUntis } from '../../lib/untis'
 
 /* ================= Hilfen ================= */
 
@@ -36,6 +38,29 @@ function lessonAt(tt: Timetable, day: number, slot: number) {
   if (!l) return null
   const c = tt.courses.find((x) => x.id === l.courseId)
   return c ? { l, c, room: l.room || c.room } : null
+}
+
+/** Was in einem Feld steht: eigener Plan, ergänzt/überschrieben durch WebUntis */
+interface Cell {
+  c: TTCourse
+  room: string
+  info: BlockInfo | null
+  fromUntis: boolean
+}
+const colorFor = (name: string) => TT_COLORS[[...name].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) % TT_COLORS.length]
+function cellAt(tt: Timetable, data: UntisData | null, monday: Date, day: number, slot: number): Cell | null {
+  const sl = tt.slots[slot]
+  if (!sl) return null
+  const iso = todayStr(addDays(monday, day))
+  const info = blockInfo(data, iso, sl.start, sl.end)
+  const live = info?.periods.find((p) => p.code !== 'cancelled') ?? info?.periods[0]
+  const manual = lessonAt(tt, day, slot)
+  if (manual) return { c: manual.c, room: info?.state === 'changed' && live?.room ? live.room : manual.room, info, fromUntis: false }
+  if (!info || !live) return null
+  const key = live.subject || live.subjectLong
+  const known = tt.courses.find((c) => c.short === key || c.name === live.subjectLong)
+  const c: TTCourse = known ?? { id: `u-${key}`, short: live.subject.slice(0, 6), name: live.subjectLong || live.subject, teacher: live.teacher, room: live.room, color: colorFor(key), subjectId: null }
+  return { c, room: live.room, info, fromUntis: true }
 }
 
 function lastEnd(tt: Timetable, day: number): number | null {
@@ -71,6 +96,8 @@ function cc(color: string): CSSProperties {
 export function TodayPlan() {
   const st = useNoten()
   const tt = st.timetable
+  const untis = useUntis().data
+  const hasUntis = !!untis?.periods.length
   const now = useNow()
   const subs = st.subjects.filter((s) => s.periodId === st.activePeriod)
   const focus = focusDate(tt, now)
@@ -84,7 +111,9 @@ export function TodayPlan() {
   const isToday = iso === todayStr(now)
   const nm = minOf(now)
 
-  if (!tt.lessons.length)
+  const at = (day: number, slot: number) => cellAt(tt, untis, monday, day, slot)
+
+  if (!tt.lessons.length && !hasUntis)
     return (
       <section className="sch-section">
         <div className="sch-section-head">
@@ -103,11 +132,11 @@ export function TodayPlan() {
       </section>
     )
 
-  const used = tt.slots.map((_, i) => (lessonAt(tt, sel, i) ? i : -1)).filter((i) => i >= 0)
+  const used = tt.slots.map((_, i) => (at(sel, i) ? i : -1)).filter((i) => i >= 0)
   const from = used.length ? Math.min(...used) : 0
   const to = used.length ? Math.max(...used) : -1
   const rows = tt.slots.map((sl, i) => ({ sl, i })).filter((r) => r.i >= from && r.i <= to)
-  const nextIdx = isToday ? rows.find((r) => lessonAt(tt, sel, r.i) && minutes(r.sl.start) > nm)?.i : undefined
+  const nextIdx = isToday ? rows.find((r) => at(sel, r.i)?.info?.state !== 'cancelled' && at(sel, r.i) && minutes(r.sl.start) > nm)?.i : undefined
   const label = isToday ? 'Heute' : todayStr(addDays(now, 1)) === iso ? 'Morgen' : TT_DAYS[sel]
 
   return (
@@ -159,7 +188,7 @@ export function TodayPlan() {
   )
 
   function renderRow(sl: TTSlot, i: number) {
-              const x = lessonAt(tt, sel, i)
+              const x = at(sel, i)
               const s = minutes(sl.start)
               const e = minutes(sl.end)
               const live = isToday && nm >= s && nm < e
@@ -176,8 +205,9 @@ export function TodayPlan() {
                 )
               const sub = courseSubject(x.c, subs)
               const ex = examsOn(st.exams, iso, sub)
+              const state = x.info?.state
               return (
-                <li key={i} className={`tt-row ${live ? 'live' : ''} ${past ? 'past' : ''}`}>
+                <li key={i} className={`tt-row ${live ? 'live' : ''} ${past ? 'past' : ''} ${state === 'cancelled' ? 'cut' : state === 'changed' ? 'chg' : ''}`}>
                   <span className="tt-t">
                     <b>{sl.start}</b>
                     <span>{sl.end}</span>
@@ -185,9 +215,13 @@ export function TodayPlan() {
                   <a className="tt-lesson" style={cc(x.c.color)} href={sub ? nhref('fach', sub.id) : nhref('stundenplan')}>
                     <span className="tt-main">
                       <strong>{x.c.name || x.c.short}</strong>
-                      <span>{[x.c.teacher, x.room].filter(Boolean).join(' · ')}</span>
+                      <span>{state && state !== 'normal' ? x.info!.note : [x.c.teacher, x.room].filter(Boolean).join(' · ')}</span>
                     </span>
-                    {ex.length > 0 ? (
+                    {state === 'cancelled' ? (
+                      <span className="tt-tag cut">Entfall</span>
+                    ) : state === 'changed' ? (
+                      <span className="tt-tag chg">Änderung</span>
+                    ) : ex.length > 0 ? (
                       <span className="tt-tag exam">{ex[0].kind}</span>
                     ) : live ? (
                       <span className="tt-tag live">noch {e - nm} Min</span>
@@ -231,6 +265,7 @@ export function Stundenplan({ id }: { id?: string }) {
   const now = useNow()
   const [week, setWeek] = useState(0)
   const [open, setOpen] = useState<Sheets>(null)
+  const untisOn = !!useUntis().data?.periods.length
   const subs = st.subjects.filter((s) => s.periodId === st.activePeriod)
 
   const incoming = id?.startsWith('i.') ? decodeTimetable(id.slice(2)) : null
@@ -263,7 +298,13 @@ export function Stundenplan({ id }: { id?: string }) {
       </header>
 
       <WeekGrid tt={tt} subs={subs} exams={st.exams} monday={monday} now={now} onCell={(day, slot) => setOpen({ kind: 'lesson', day, slot })} />
-      {!tt.lessons.length && <p className="tt-hint">Tippe auf ein Feld, um eine Stunde einzutragen. Oder füge einen geteilten Stundenplan ein.</p>}
+      {untisOn ? (
+        <p className="tt-hint untis">
+          <i /> Live aus WebUntis – Ausfälle und Änderungen sind markiert.
+        </p>
+      ) : (
+        !tt.lessons.length && <p className="tt-hint">Tippe auf ein Feld, um eine Stunde einzutragen. Oder füge einen geteilten Stundenplan ein.</p>
+      )}
 
       <section className="sch-section">
         <div className="sch-section-head">
@@ -312,6 +353,7 @@ export function Stundenplan({ id }: { id?: string }) {
 }
 
 function WeekGrid({ tt, subs, exams, monday, now, onCell }: { tt: Timetable; subs: Subject[]; exams: Exam[]; monday: Date; now: Date; onCell?: (day: number, slot: number) => void }) {
+  const untis = useUntis().data
   const todayIso = todayStr(now)
   const nm = minOf(now)
   return (
@@ -338,8 +380,10 @@ function WeekGrid({ tt, subs, exams, monday, now, onCell }: { tt: Timetable; sub
             <span>{sl.end}</span>
           </span>
           {TT_DAYS_SHORT.map((_, d) => {
-            const x = lessonAt(tt, d, si)
+            const x = cellAt(tt, untis, monday, d, si)
             const iso = todayStr(addDays(monday, d))
+            const state = x?.info?.state
+            const mark = state === 'cancelled' ? 'cut' : state === 'changed' ? 'chg' : ''
             const live = iso === todayIso && nm >= minutes(sl.start) && nm < minutes(sl.end)
             if (!x)
               return onCell ? (
@@ -354,17 +398,27 @@ function WeekGrid({ tt, subs, exams, monday, now, onCell }: { tt: Timetable; sub
               <>
                 <b>{x.c.short || x.c.name}</b>
                 <span className="tt-cell-name">{x.c.name}</span>
-                <span>{x.c.teacher}</span>
-                <span>{x.room}</span>
+                {state === 'cancelled' ? (
+                  <span className="tt-flag cut">Entfall</span>
+                ) : state === 'changed' ? (
+                  <span className="tt-flag chg" title={x.info!.note}>
+                    {x.info!.short || 'Änderung'}
+                  </span>
+                ) : (
+                  <>
+                    <span>{x.c.teacher}</span>
+                    <span>{x.room}</span>
+                  </>
+                )}
                 {ex.length > 0 && <i className="tt-exam" title={ex[0].kind} />}
               </>
             )
             return onCell ? (
-              <button key={d} type="button" className={`tt-cell ${live ? 'live' : ''}`} style={cc(x.c.color)} onClick={() => onCell(d, si)} aria-label={`${TT_DAYS[d]}, ${sl.start}: ${x.c.name || x.c.short}`}>
+              <button key={d} type="button" className={`tt-cell ${live ? 'live' : ''} ${mark}`} style={cc(x.c.color)} onClick={() => onCell(d, si)} aria-label={`${TT_DAYS[d]}, ${sl.start}: ${x.c.name || x.c.short}${state === 'cancelled' ? ', entfällt' : state === 'changed' ? `, ${x.info!.note}` : ''}`}>
                 {body}
               </button>
             ) : (
-              <span key={d} className="tt-cell" style={cc(x.c.color)}>
+              <span key={d} className={`tt-cell ${mark}`} style={cc(x.c.color)}>
                 {body}
               </span>
             )
