@@ -36,6 +36,7 @@ import { Stundenplan, TodayPlan } from './Stundenplan'
 import { Bibliothek } from './Galaxy'
 import { PraktikumPage } from './Praktikum'
 import { Rechner, Statistik, Mehr, LineChart } from './NotenExtra'
+import { ImportWelcome } from './Backup'
 
 export const NOTEN_DOCK = [
   { view: undefined, label: 'Übersicht', icon: 'grade' },
@@ -263,6 +264,7 @@ function Overview() {
         </button>
       </section>
 
+      {!st.school.name && subs.length === 0 && st.grades.length === 0 && <ImportWelcome />}
       {!st.school.name && <SchoolCard />}
       {subs.length === 0 && <QuickStart system={sys} onCustom={() => setOpen({ kind: 'subject', subject: noten.newSubject() })} />}
 

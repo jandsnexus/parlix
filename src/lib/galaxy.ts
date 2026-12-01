@@ -24,6 +24,10 @@ export interface GItem {
 type V3 = [number, number, number]
 type M4 = Float32Array
 const GOLD = 2.39996323
+/* Mondbahnen: erster Ring und Abstand – großzügig, damit man am Handy gezielt tippen kann */
+const ORB0 = 0.6
+const ORBK = 0.32
+const orbit = (starR: number, k: number) => starR + ORB0 + ORBK * Math.sqrt(k)
 const FOV = 0.88
 
 /* ---------- kleine Mathematik ---------- */
@@ -176,7 +180,10 @@ export class Galaxy {
   private stars: Placed[] = []
   private items: GItem[] = []
   private screenStars: { key: string; x: number; y: number; r: number }[] = []
-  private screenItems: { id: string; x: number; y: number; r: number }[] = []
+  private screenItems: { id: string; star: string; x: number; y: number; r: number }[] = []
+  private face = new Map<string, number>()
+  private inset = { top: 0, right: 0, bottom: 0 }
+  private shift = { x: 0, y: 0 }
   private glowCache = new Map<string, HTMLCanvasElement>()
   private cam = { yaw: 0.6, pitch: 0.62, dist: 30, tx: 0, ty: 0, tz: 0 }
   private goal = { yaw: 0.6, pitch: 0.62, dist: 30, tx: 0, ty: 0, tz: 0 }
@@ -390,10 +397,27 @@ export class Galaxy {
     this.focusKey = key
     const p = key ? this.stars.find((x) => x.s.key === key) : null
     if (p) {
+      // so nah ranfliegen, dass alle Monde mit Abstand in den freien Bereich passen
       const n = this.items.filter((i) => i.star === key).length
-      Object.assign(this.goal, { tx: p.p[0], ty: p.p[1], tz: p.p[2], dist: 4.4 + Math.sqrt(n) * 0.45, pitch: 0.42 })
+      const maxR = n ? orbit(p.r, n - 1) + 0.15 : p.r + 1
+      const avail = Math.max(160, Math.min(this.w - this.inset.right, this.h - this.inset.top - this.inset.bottom))
+      const dist = Math.max(3.2, (this.h * maxR) / (2 * Math.tan(FOV / 2) * 0.4 * avail))
+      Object.assign(this.goal, { tx: p.p[0], ty: p.p[1], tz: p.p[2], dist, pitch: 0.42 })
     } else this.overview()
     this.lastInput = performance.now()
+    this.start()
+  }
+
+  /** Bereiche, die von Leisten/Panels verdeckt sind – der Fokus rückt in die freie Fläche */
+  setInset(i: { top?: number; right?: number; bottom?: number }) {
+    const next = { top: i.top ?? 0, right: i.right ?? 0, bottom: i.bottom ?? 0 }
+    if (next.top === this.inset.top && next.right === this.inset.right && next.bottom === this.inset.bottom) return
+    this.inset = next
+    if (this.focusKey) {
+      const keep = this.lastInput
+      this.focus(this.focusKey)
+      this.lastInput = keep
+    }
     this.start()
   }
 
@@ -470,6 +494,14 @@ export class Galaxy {
     c.tz += (g.tz - c.tz) * k
     const eye: V3 = [c.tx + c.dist * Math.cos(c.pitch) * Math.sin(c.yaw), c.ty + c.dist * Math.sin(c.pitch), c.tz + c.dist * Math.cos(c.pitch) * Math.cos(c.yaw)]
     this.proj = perspective(FOV, this.w / this.h, 0.1, 400)
+    // Bildmitte in die freie Fläche schieben (nur im Fokus)
+    const on = this.focusKey ? 1 : 0
+    const sx = on * (-this.inset.right / this.w)
+    const sy = on * ((this.inset.bottom - this.inset.top) / this.h)
+    this.shift.x += (sx - this.shift.x) * k
+    this.shift.y += (sy - this.shift.y) * k
+    this.proj[8] = -this.shift.x
+    this.proj[9] = -this.shift.y
     this.view = lookAt(eye, [c.tx, c.ty, c.tz])
     this.pv = mul(this.proj, this.view)
   }
@@ -560,17 +592,27 @@ export class Galaxy {
       const near = focused === st.s.key
       const unit = unitAt(sp.z)
       const [r, g, b] = st.col.map((v) => Math.round(v * 255))
-      // Monde (Einträge) auf geneigten Bahnen
+      // Monde (Einträge): eine Scheibe, die sich als Ganzes dreht – so stoßen sie nie zusammen.
+      // Im Fokus dreht sich die Scheibe zur Kamera, damit alle Monde mit Abstand sichtbar sind.
+      const f0 = this.face.get(st.s.key) ?? 0
+      const f = f0 + ((near ? 1 : 0) - f0) * 0.08
+      this.face.set(st.s.key, f)
+      const right: V3 = [this.view[0], this.view[4], this.view[8]]
+      const up: V3 = [this.view[1], this.view[5], this.view[9]]
+      const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+      const U = mix(st.u, dot(st.u, right) < 0 ? (right.map((v) => -v) as V3) : right, f)
+      const Vv = mix(st.v, dot(st.v, up) < 0 ? (up.map((v) => -v) as V3) : up, f)
+      const spin = t * st.speed * (near ? 0.12 : 0.35)
       list.forEach((it, k) => {
-        const rr = st.r + 0.35 + 0.16 * Math.sqrt(k)
-        const a = k * GOLD + t * st.speed * (0.5 / Math.sqrt(1 + k * 0.08))
+        const rr = orbit(st.r, k)
+        const a = k * GOLD + spin
         const ca = Math.cos(a)
         const sa = Math.sin(a)
-        const q: V3 = [st.p[0] + (st.u[0] * ca + st.v[0] * sa) * rr, st.p[1] + (st.u[1] * ca + st.v[1] * sa) * rr, st.p[2] + (st.u[2] * ca + st.v[2] * sa) * rr]
+        const q: V3 = [st.p[0] + (U[0] * ca + Vv[0] * sa) * rr, st.p[1] + (U[1] * ca + Vv[1] * sa) * rr, st.p[2] + (U[2] * ca + Vv[2] * sa) * rr]
         const ip = this.project(q)
         if (!ip) return
-        const ir = Math.max(1.4, 0.06 * unitAt(ip.z))
-        this.screenItems.push({ id: it.id, x: ip.x, y: ip.y, r: Math.max(ir, 10) })
+        const ir = Math.max(1.4, (near ? 0.1 : 0.07) * unitAt(ip.z))
+        this.screenItems.push({ id: it.id, star: st.s.key, x: ip.x, y: ip.y, r: Math.max(ir * 1.35, 16) })
         drawn.push({
           z: ip.z,
           fn: () => {
@@ -583,7 +625,7 @@ export class Galaxy {
               x.lineTo(ip.x, ip.y)
               x.stroke()
             }
-            if (it.kind === 'foto' && it.fileId && ir > 8) {
+            if (it.kind === 'foto' && it.fileId && ir > 4.5) {
               const bmp = thumb(it.fileId)
               if (bmp) {
                 const side = Math.min(bmp.width, bmp.height)
@@ -738,6 +780,8 @@ export class Galaxy {
   private hit(px: number, py: number) {
     let best: { kind: 'item' | 'star'; id: string; d: number } | null = null
     for (const i of this.screenItems) {
+      // Einträge sind erst antippbar, wenn ihr Stern geöffnet ist – vorher öffnet ein Tipp immer den Stern
+      if (i.star !== this.focusKey) continue
       const d = Math.hypot(i.x - px, i.y - py)
       if (d < i.r && (!best || d < best.d)) best = { kind: 'item', id: i.id, d }
     }
@@ -745,6 +789,12 @@ export class Galaxy {
     for (const s of this.screenStars) {
       const d = Math.hypot(s.x - px, s.y - py)
       if (d < s.r && (!best || d < best.d)) best = { kind: 'star', id: s.key, d }
+    }
+    if (best) return best
+    // Mond eines anderen Sterns getroffen → diesen Stern öffnen
+    for (const i of this.screenItems) {
+      const d = Math.hypot(i.x - px, i.y - py)
+      if (d < i.r && (!best || d < best.d)) best = { kind: 'star', id: i.star, d }
     }
     return best
   }

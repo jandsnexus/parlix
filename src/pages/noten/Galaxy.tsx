@@ -86,7 +86,9 @@ function useGalaxyData() {
 
 /* ================= Zeichenfläche ================= */
 
-function GalaxyCanvas({ stars, items, interactive, focus, paused, onStar, onItem }: { stars: GStar[]; items: GItem[]; interactive: boolean; focus?: string | null; paused?: boolean; onStar?: (k: string | null) => void; onItem?: (id: string) => void }) {
+type Inset = { top: number; right: number; bottom: number }
+
+function GalaxyCanvas({ stars, items, interactive, focus, paused, inset, onStar, onItem }: { stars: GStar[]; items: GItem[]; interactive: boolean; focus?: string | null; paused?: boolean; inset?: Inset; onStar?: (k: string | null) => void; onItem?: (id: string) => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const g = useRef<Galaxy | null>(null)
   const cbs = useRef({ onStar, onItem })
@@ -109,6 +111,9 @@ function GalaxyCanvas({ stars, items, interactive, focus, paused, onStar, onItem
   useEffect(() => {
     g.current?.setPaused(!!paused)
   }, [paused])
+  useEffect(() => {
+    if (inset) g.current?.setInset(inset)
+  }, [inset])
   return <div ref={ref} className="gx-host" />
 }
 
@@ -224,6 +229,28 @@ function Tile({ item, star, onOpen }: { item: VItem; star?: VStar; onOpen: () =>
 function GalaxyFull({ stars, items, gItems, onClose, onAdd, onOpen }: { stars: VStar[]; items: VItem[]; gItems: GItem[]; onClose: () => void; onAdd: (star?: string) => void; onOpen: (i: VItem) => void }) {
   const [focus, setFocus] = useState<string | null>(null)
   const [out, setOut] = useState(false)
+  const [inset, setInset] = useState<Inset>({ top: 64, right: 0, bottom: 0 })
+  const panelRef = useRef<HTMLElement>(null)
+  // freie Fläche neben/über dem Panel messen, damit der Stern dort mittig sitzt
+  useEffect(() => {
+    const el = panelRef.current
+    if (!el) return
+    const measure = () => {
+      const r = el.getBoundingClientRect()
+      const W = window.innerWidth
+      const H = window.innerHeight
+      const side = r.width < W * 0.6
+      setInset({ top: 64, right: side ? Math.round(W - r.left) : 0, bottom: side ? 0 : Math.round(H - r.top) })
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    window.addEventListener('resize', measure)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [focus])
   const close = () => {
     setOut(true)
     window.setTimeout(onClose, 260)
@@ -247,6 +274,7 @@ function GalaxyFull({ stars, items, gItems, onClose, onAdd, onOpen }: { stars: V
         items={gItems}
         interactive
         focus={focus}
+        inset={inset}
         onStar={setFocus}
         onItem={(id) => {
           const it = items.find((i) => i.id === id)
@@ -261,19 +289,15 @@ function GalaxyFull({ stars, items, gItems, onClose, onAdd, onOpen }: { stars: V
           Parlix <b>Galaxy</b>
         </span>
         <div className="gx-full-actions">
-          {focus && (
-            <button type="button" className="gx-round" aria-label="Alles zeigen" onClick={() => setFocus(null)}>
-              <Icon name="globe" size={18} />
-            </button>
-          )}
-          <button type="button" className="gx-round" aria-label="Schließen" onClick={close}>
+          {/* Im Fach: Kreuz führt zurück zur ganzen Galaxy – erst dort schließt es */}
+          <button type="button" className="gx-round" aria-label={focus ? 'Zurück zur Galaxy' : 'Schließen'} onClick={() => (focus ? setFocus(null) : close())}>
             <Icon name="x" size={18} />
           </button>
         </div>
       </header>
       {!focus && <p className="gx-hint">Stern antippen · ziehen zum Bewegen · zwei Finger zum Zoomen</p>}
       {star && (
-        <section className="gx-panel" style={{ ['--sc' as string]: star.color } as CSSProperties}>
+        <section ref={panelRef} className="gx-panel" style={{ ['--sc' as string]: star.color } as CSSProperties}>
           <div className="gx-panel-head">
             <span className="gx-panel-dot" />
             <div>

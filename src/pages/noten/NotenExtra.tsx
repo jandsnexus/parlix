@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { Icon } from '../../components/Icon'
 import type { Kind, System } from '../../lib/noten'
 import {
@@ -35,7 +35,7 @@ import { nhref } from '../../lib/router'
 import { todayStr } from '../../lib/util'
 import { isUnlocked } from '../../lib/lock'
 import { Empty, GradePicker, Seg } from './Sheets'
-import { blobToDataUrl, clearBlobs, dataUrlToBlob, getBlob, putBlob } from '../../lib/files'
+import { DatenSection } from './Backup'
 import { SchoolCard } from './Noten'
 
 function Head({ eyebrow, title }: { eyebrow: string; title: string }) {
@@ -609,60 +609,14 @@ export function LineChart({ points, system }: { points: { date: string; value: n
 
 export function Mehr() {
   const st = useNoten()
-  const fileRef = useRef<HTMLInputElement>(null)
   const [name, setName] = useState('')
   const [sys, setSys] = useState<System>('noten')
   const [copy, setCopy] = useState(true)
   const [msg, setMsg] = useState('')
-  const [confirmReset, setConfirmReset] = useState(false)
   const [delPeriod, setDelPeriod] = useState<string | null>(null)
   const w = st.settings.weights
 
   const setWeight = (k: Kind, v: number) => noten.setSettings({ weights: { ...w, [k]: Math.max(0.5, Math.min(5, v)) } })
-
-  const exportFile = async () => {
-    setMsg('Sicherung wird erstellt …')
-    const files: Record<string, string> = {}
-    for (const pr of st.praktika)
-      for (const ph of pr.phases)
-        for (const f of ph.files) {
-          const b = await getBlob(f.id).catch(() => undefined)
-          if (b) files[f.id] = await blobToDataUrl(b)
-        }
-    for (const it of st.library.items)
-      if (it.file) {
-        const b = await getBlob(it.file.id).catch(() => undefined)
-        if (b) files[it.file.id] = await blobToDataUrl(b)
-      }
-    for (const g of st.grades)
-      for (const f of g.files ?? []) {
-        const b = await getBlob(f.id).catch(() => undefined)
-        if (b) files[f.id] = await blobToDataUrl(b)
-      }
-    const blob = new Blob([noten.exportJson(files)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `parlix-schule-${new Date().toISOString().slice(0, 10)}.json`
-    document.body.appendChild(a)
-    a.click()
-    a.remove()
-    window.setTimeout(() => URL.revokeObjectURL(url), 5000)
-    setMsg(`Sicherung gespeichert${Object.keys(files).length ? ` – mit ${Object.keys(files).length} Dateien und Fotos` : ''}.`)
-  }
-
-  const importFile = async (f: File) => {
-    const text = await f.text()
-    let files: Record<string, string> = {}
-    try {
-      files = JSON.parse(text)?.files ?? {}
-    } catch {
-      /* wird unten gemeldet */
-    }
-    const ok = noten.importJson(text)
-    if (ok) for (const [id, u] of Object.entries(files)) await putBlob(id, await dataUrlToBlob(u)).catch(() => undefined)
-    setMsg(ok ? 'Sicherung geladen.' : 'Diese Datei ist keine gültige Parlix-Sicherung.')
-  }
 
   return (
     <div className="page sch-page">
@@ -818,6 +772,11 @@ export function Mehr() {
             >
               <Icon name="plus" size={16} /> Anlegen
             </button>
+            {msg && (
+              <p className="nf-msg" role="status">
+                {msg}
+              </p>
+            )}
           </div>
         </div>
       </section>
@@ -852,57 +811,7 @@ export function Mehr() {
         </div>
       </section>
 
-      <section className="sch-section">
-        <div className="sch-section-head">
-          <h2>Daten</h2>
-        </div>
-        <div className="sch-card compact">
-          <p className="sch-hint">Alles bleibt nur auf diesem Gerät. Die Sicherung enthält auch Praktikumsdateien und Fotos – damit nimmst du alles auf ein anderes Gerät mit.</p>
-          <div className="sch-actions">
-            <button type="button" className="btn btn-ghost" onClick={exportFile}>
-              <Icon name="download" size={16} /> Sichern
-            </button>
-            <button type="button" className="btn btn-ghost" onClick={() => fileRef.current?.click()}>
-              <Icon name="upload" size={16} /> Laden
-            </button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="application/json,.json"
-              hidden
-              onChange={async (e) => {
-                const f = e.target.files?.[0]
-                if (!f) return
-                await importFile(f)
-                e.target.value = ''
-              }}
-            />
-            {confirmReset ? (
-              <button
-                type="button"
-                className="btn btn-ghost nf-danger"
-                onClick={() => {
-                  noten.reset()
-                  void clearBlobs().catch(() => undefined)
-                  setConfirmReset(false)
-                  setMsg('Alles gelöscht.')
-                }}
-              >
-                Wirklich alles löschen?
-              </button>
-            ) : (
-              <button type="button" className="btn btn-ghost nf-danger" onClick={() => setConfirmReset(true)}>
-                <Icon name="trash" size={16} /> Alles löschen
-              </button>
-            )}
-          </div>
-          {msg && (
-            <p className="nf-msg" role="status">
-              {msg}
-            </p>
-          )}
-        </div>
-      </section>
+      <DatenSection />
 
       {isUnlocked() && (
         <button type="button" className="btn btn-ghost sch-lock" onClick={() => window.dispatchEvent(new Event('parlix:lock'))}>

@@ -5680,6 +5680,29 @@ a.sch-avg {
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
+  grid-auto-rows: max-content;
+  min-height: 0;
+}
+/* Handy: Einträge als waagrechte Reihe – die Galaxy bleibt sichtbar */
+@media (max-width: 760px) {
+  .gx-panel-list {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 128px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    touch-action: pan-x;
+    scroll-snap-type: x proximity;
+    margin: 0 -14px;
+    padding: 0 14px 2px;
+    scrollbar-width: none;
+  }
+  .gx-panel-list::-webkit-scrollbar {
+    display: none;
+  }
+  .gx-panel-list > * {
+    scroll-snap-align: start;
+  }
 }
 .gx-panel-empty {
   margin: 0;
@@ -5802,4 +5825,97 @@ a.sch-avg {
   width: 8px;
   height: 8px;
   border-radius: 50%;
+}
+
+/* ================= Daten übertragen ================= */
+.bk-steps {
+  display: grid;
+  gap: 12px;
+}
+.bk-step {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.bk-step + .sch-toggle,
+.bk-hint + .bk-step {
+  margin-top: 6px;
+}
+.bk-num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(216, 196, 160, 0.14);
+  color: #e7d3a8;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.bk-step strong {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.bk-step span {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+.bk-toggle {
+  padding: 4px 4px 0 38px;
+}
+.bk-toggle > span {
+  display: grid;
+  gap: 2px;
+}
+.bk-btn {
+  justify-content: center;
+  width: 100%;
+}
+.bk-hint {
+  margin: -4px 0 0;
+  font-size: 0.8rem;
+}
+.bk-preview {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(216, 196, 160, 0.3);
+  background: rgba(216, 196, 160, 0.07);
+  animation: bk-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.bk-preview ul {
+  margin: 8px 0 10px;
+  padding-left: 18px;
+  color: #d9d3c7;
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+.bk-preview p {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+@keyframes bk-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.bk-danger {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.bk-welcome {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.bk-welcome .bk-num {
+  background: rgba(216, 196, 160, 0.18);
 }
