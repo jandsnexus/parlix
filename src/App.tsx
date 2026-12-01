@@ -60,7 +60,8 @@ const RELOCK_AFTER_MS = 60_000
 {
   const h = window.location.hash
   // Beim Öffnen immer auf die Übersicht (auch wenn zuletzt ein anderer Tab offen war)
-  if (h === '' || h === '#' || h === '#/' || h.startsWith('#/noten/')) history.replaceState(null, '', '#/noten')
+  // (ausgenommen geteilte Stundenplan-Links, die sollen ankommen)
+  if (h === '' || h === '#' || h === '#/' || (h.startsWith('#/noten/') && !h.includes('/stundenplan/i.'))) history.replaceState(null, '', '#/noten')
 }
 
 export default function App() {

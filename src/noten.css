@@ -4997,3 +4997,81 @@ a,
 .nf-exam {
   background-color: rgba(21, 28, 42, 0.55);
 }
+
+/* ===== Pausen im Stundenplan ===== */
+.tt-break {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+}
+.tt-break .tt-t b,
+.tt-break .tt-t span {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+.tt-break-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 11px;
+  background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.035) 0 6px, rgba(255, 255, 255, 0.015) 6px 12px);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  color: #a3abb9;
+  font-size: 0.8rem;
+  overflow: hidden;
+}
+.tt-break-bar svg {
+  opacity: 0.7;
+}
+.tt-break.live .tt-break-bar {
+  color: var(--text);
+  border-color: rgba(216, 196, 160, 0.35);
+  background: rgba(216, 196, 160, 0.08);
+}
+.tt-break.live .tt-t b {
+  color: var(--accent);
+}
+.tt-break-prog {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--accent);
+}
+.tt-break.past {
+  opacity: 0.45;
+}
+@media (max-width: 560px) {
+  .tt-break {
+    grid-template-columns: 46px minmax(0, 1fr);
+    gap: 8px;
+  }
+}
+/* Wochenraster */
+.tt-gap-time {
+  min-height: 0;
+}
+.tt-gap {
+  grid-column: 2 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 26px;
+  border-radius: 9px;
+  background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.035) 0 6px, rgba(255, 255, 255, 0.015) 6px 12px);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  color: #a3abb9;
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+}
+.tt-gap.live {
+  color: var(--text);
+  border-color: rgba(216, 196, 160, 0.35);
+  background: rgba(216, 196, 160, 0.08);
+}

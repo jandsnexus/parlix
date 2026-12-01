@@ -133,7 +133,27 @@ export function TodayPlan() {
           <p className="tt-none">Kein Unterricht eingetragen.</p>
         ) : (
           <ol className="tt-list">
-            {rows.map(({ sl, i }) => {
+            {rows.map(({ sl, i }, k) => {
+              const prev = k > 0 ? rows[k - 1].sl : null
+              const gap = prev ? minutes(sl.start) - minutes(prev.end) : 0
+              const pause =
+                gap > 0 && prev ? (
+                  <Pause key={`p${i}`} from={prev.end} to={sl.start} min={gap} live={isToday && nm >= minutes(prev.end) && nm < minutes(sl.start)} past={isToday && nm >= minutes(sl.start)} left={minutes(sl.start) - nm} />
+                ) : null
+              return (
+                <Fragment key={i}>
+                  {pause}
+                  {renderRow(sl, i)}
+                </Fragment>
+              )
+            })}
+          </ol>
+        )}
+      </div>
+    </section>
+  )
+
+  function renderRow(sl: TTSlot, i: number) {
               const x = lessonAt(tt, sel, i)
               const s = minutes(sl.start)
               const e = minutes(sl.end)
@@ -175,11 +195,24 @@ export function TodayPlan() {
                   </a>
                 </li>
               )
-            })}
-          </ol>
-        )}
-      </div>
-    </section>
+  }
+}
+
+/** Pause zwischen zwei Blöcken (grau, läuft sie gerade: mit Restzeit) */
+function Pause({ from, to, min, live, past, left }: { from: string; to: string; min: number; live: boolean; past: boolean; left: number }) {
+  const total = min
+  return (
+    <li className={`tt-break ${live ? 'live' : ''} ${past ? 'past' : ''}`}>
+      <span className="tt-t">
+        <b>{from}</b>
+        <span>{to}</span>
+      </span>
+      <span className="tt-break-bar">
+        <Icon name="cup" size={14} />
+        <span>{live ? `Pause · noch ${left} Min` : `${min} Min Pause`}</span>
+        {live && <span className="tt-break-prog" style={{ width: `${((total - left) / total) * 100}%` }} />}
+      </span>
+    </li>
   )
 }
 
@@ -277,7 +310,12 @@ function WeekGrid({ tt, subs, exams, monday, now, onCell }: { tt: Timetable; sub
   const todayIso = todayStr(now)
   const nm = minOf(now)
   return (
-    <div className="tt-grid" style={{ gridTemplateRows: `auto repeat(${tt.slots.length}, minmax(84px, auto))` }}>
+    <div
+      className="tt-grid"
+      style={{
+        gridTemplateRows: ['auto', ...tt.slots.flatMap((_, i) => (gapAfter(tt.slots, i) > 0 ? ['minmax(84px, auto)', 'auto'] : ['minmax(84px, auto)']))].join(' '),
+      }}
+    >
       <span className="tt-corner" />
       {TT_DAYS_SHORT.map((d, i) => {
         const di = addDays(monday, i)
@@ -326,10 +364,25 @@ function WeekGrid({ tt, subs, exams, monday, now, onCell }: { tt: Timetable; sub
               </span>
             )
           })}
+          {gapAfter(tt.slots, si) > 0 && (
+            <>
+              <span className="tt-gap-time" aria-hidden="true" />
+              <span
+                className={`tt-gap ${todayIso >= todayStr(monday) && todayIso <= todayStr(addDays(monday, 4)) && nm >= minutes(sl.end) && nm < minutes(tt.slots[si + 1].start) ? 'live' : ''}`}
+              >
+                <Icon name="cup" size={12} />
+                {gapAfter(tt.slots, si)} Min Pause
+              </span>
+            </>
+          )}
         </Fragment>
       ))}
     </div>
   )
+}
+
+function gapAfter(slots: TTSlot[], i: number) {
+  return i < slots.length - 1 ? minutes(slots[i + 1].start) - minutes(slots[i].end) : 0
 }
 
 /* ================= Formulare ================= */
