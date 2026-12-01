@@ -141,3 +141,33 @@ export function PhotoField({ files, busy, onAdd, onRemove }: { files: FileMeta[]
     </div>
   )
 }
+
+/** Fotos verkleinern, andere Dateien (PDF …) unverändert speichern */
+export async function storeAny(list: FileList | File[]): Promise<FileMeta[]> {
+  askPersist()
+  const out: FileMeta[] = []
+  for (const file of Array.from(list)) {
+    const img = file.type.startsWith('image/')
+    const blob = img ? await shrinkImage(file) : file
+    const id = uid('f')
+    await putBlob(id, blob)
+    out.push({ id, name: file.name || (img ? 'Foto.jpg' : 'Datei'), type: blob.type || file.type, size: blob.size, added: todayStr(), kind: img ? 'foto' : 'datei' })
+  }
+  return out
+}
+
+/** Datei öffnen (PDF/Bild im neuen Tab, sonst herunterladen) */
+export async function openStored(f: FileMeta) {
+  const b = await getBlob(f.id)
+  if (!b) return
+  const url = URL.createObjectURL(b)
+  const a = document.createElement('a')
+  a.href = url
+  a.target = '_blank'
+  a.rel = 'noopener'
+  if (!/^(application\/pdf|image\/|text\/)/.test(f.type)) a.download = f.name
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}

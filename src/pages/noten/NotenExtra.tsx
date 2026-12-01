@@ -629,6 +629,11 @@ export function Mehr() {
           const b = await getBlob(f.id).catch(() => undefined)
           if (b) files[f.id] = await blobToDataUrl(b)
         }
+    for (const it of st.library.items)
+      if (it.file) {
+        const b = await getBlob(it.file.id).catch(() => undefined)
+        if (b) files[it.file.id] = await blobToDataUrl(b)
+      }
     for (const g of st.grades)
       for (const f of g.files ?? []) {
         const b = await getBlob(f.id).catch(() => undefined)
@@ -664,6 +669,16 @@ export function Mehr() {
       <Head eyebrow="Mehr" title="Einstellungen" />
 
       <div className="mehr-tools">
+        <a className="mehr-tool" href={nhref('statistik')}>
+          <span className="mehr-tool-ico">
+            <Icon name="chart" size={20} />
+          </span>
+          <span>
+            <strong>Statistik</strong>
+            <span>Verlauf, Zeugnis-Vorschau, Praktikum</span>
+          </span>
+          <Icon name="next" size={16} />
+        </a>
         <a className="mehr-tool" href={nhref('rechner')}>
           <span className="mehr-tool-ico">
             <Icon name="calc" size={20} />

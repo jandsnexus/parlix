@@ -137,7 +137,52 @@ export interface NotenState {
   /** ein Praktikum je Halbjahr */
   praktika: Praktikum[]
   timetable: Timetable
+  library: Library
   settings: NotenSettings
+}
+
+/* ---------------- Bibliothek (Parlix Galaxy) ---------------- */
+
+/** eigener Stern in der Galaxy (z. B. „Allgemein“, „Elternbriefe“) */
+export interface LibCat {
+  id: string
+  name: string
+  color: string
+}
+export interface LibItem {
+  id: string
+  kind: 'foto' | 'datei' | 'notiz'
+  title: string
+  text: string
+  file: FileMeta | null
+  /** 's:<Fachname>' (bleibt über Halbjahre erhalten) oder 'c:<Bereich-ID>' */
+  star: string
+  /** optionales Datum (Termin, Elternbrief …) */
+  date: string
+  added: number
+}
+export interface Library {
+  cats: LibCat[]
+  items: LibItem[]
+}
+export const LIB_DEFAULT_CAT: LibCat = { id: 'c-allgemein', name: 'Allgemein', color: '#e7d3a8' }
+
+function normLibrary(raw: unknown): Library {
+  const l = raw as Partial<Library> | null | undefined
+  const cats = Array.isArray(l?.cats) && l!.cats.length ? l!.cats.map((c) => ({ id: String(c.id), name: String(c.name ?? ''), color: String(c.color ?? '#e7d3a8') })) : [LIB_DEFAULT_CAT]
+  const items = Array.isArray(l?.items)
+    ? l!.items.map((x) => ({
+        id: String(x.id),
+        kind: (['foto', 'datei', 'notiz'] as const).includes(x.kind) ? x.kind : 'notiz',
+        title: String(x.title ?? ''),
+        text: String(x.text ?? ''),
+        file: x.file ?? null,
+        star: String(x.star ?? `c:${LIB_DEFAULT_CAT.id}`),
+        date: String(x.date ?? ''),
+        added: Number(x.added ?? Date.now()),
+      }))
+    : []
+  return { cats, items }
 }
 
 /* ---------------- Stundenplan ---------------- */
@@ -645,6 +690,7 @@ function fresh(): NotenState {
     exams: [],
     praktika: [],
     timetable: defaultTimetable(),
+    library: { cats: [LIB_DEFAULT_CAT], items: [] },
     settings: { tendency: 0.25, half: 'worse', weights: { ...DEFAULT_WEIGHTS }, praktikumInOverall: false },
   }
 }
@@ -690,6 +736,7 @@ function migrate(raw: unknown): NotenState | null {
     }),
     praktika: Array.isArray(s.praktika) ? (s.praktika as Praktikum[]).map((p) => ({ ...defaultPraktikum(p.periodId), ...p })) : migratePraktikum(s.praktikum as Loose | undefined, active),
     timetable: normTimetable(s.timetable),
+    library: normLibrary(s.library),
     settings: {
       tendency: settings.tendency ?? 0.25,
       half: settings.half ?? 'worse',
@@ -900,6 +947,27 @@ export const noten = {
   reset() {
     set(fresh())
   },
+  libAdd(items: LibItem[]) {
+    set({ ...state, library: { ...state.library, items: [...items, ...state.library.items] } })
+  },
+  libSave(item: LibItem) {
+    set({ ...state, library: { ...state.library, items: state.library.items.map((x) => (x.id === item.id ? item : x)) } })
+  },
+  libRemove(id: string) {
+    set({ ...state, library: { ...state.library, items: state.library.items.filter((x) => x.id !== id) } })
+  },
+  libSaveCat(c: LibCat) {
+    const l = state.library
+    const cats = l.cats.some((x) => x.id === c.id) ? l.cats.map((x) => (x.id === c.id ? c : x)) : [...l.cats, c]
+    set({ ...state, library: { ...l, cats } })
+  },
+  /** Bereich löschen – seine Einträge wandern nach „Allgemein“ */
+  libRemoveCat(id: string) {
+    const l = state.library
+    if (id === LIB_DEFAULT_CAT.id) return
+    const fallback = `c:${l.cats.find((c) => c.id === LIB_DEFAULT_CAT.id)?.id ?? LIB_DEFAULT_CAT.id}`
+    set({ ...state, library: { cats: l.cats.filter((c) => c.id !== id), items: l.items.map((x) => (x.star === `c:${id}` ? { ...x, star: fallback } : x)) } })
+  },
   /** Zustand merken / wiederherstellen (für „Rückgängig“) */
   snapshot(): NotenState {
     return state
@@ -923,6 +991,7 @@ export async function gcFiles() {
   const used = new Set<string>()
   for (const g of state.grades) for (const f of g.files ?? []) used.add(f.id)
   for (const p of state.praktika) for (const ph of p.phases) for (const f of ph.files) used.add(f.id)
+  for (const it of state.library.items) if (it.file) used.add(it.file.id)
   const ids = await listBlobIds().catch(() => [] as string[])
   const now = Date.now()
   for (const id of ids) {

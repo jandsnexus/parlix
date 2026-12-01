@@ -33,6 +33,7 @@ import { todayStr } from '../../lib/util'
 import { Empty, EntrySheet, ExamSheet, GradeSheet, PhaseGradeSheet, PhaseSheet, Seg, SubjectSheet, newExam } from './Sheets'
 import { Kalender } from './Kalender'
 import { Stundenplan, TodayPlan } from './Stundenplan'
+import { Bibliothek } from './Galaxy'
 import { PraktikumPage } from './Praktikum'
 import { Rechner, Statistik, Mehr, LineChart } from './NotenExtra'
 
@@ -41,7 +42,7 @@ export const NOTEN_DOCK = [
   { view: 'stundenplan', label: 'Stunden', icon: 'blocks' },
   { view: 'termine', label: 'Kalender', icon: 'calendar' },
   { view: 'praktikum', label: 'Praktikum', icon: 'briefcase' },
-  { view: 'statistik', label: 'Statistik', icon: 'chart' },
+  { view: 'bibliothek', label: 'Galaxy', icon: 'galaxy' },
   { view: 'einstellungen', label: 'Mehr', icon: 'settings' },
 ] as const
 
@@ -77,6 +78,7 @@ export function Sheets({ open, setOpen, onSubjectDeleted }: { open: Open; setOpe
 export default function Noten({ view, id }: { view?: string; id?: string }) {
   if (view === 'fach' && id) return <Fach id={id} />
   if (view === 'stundenplan') return <Stundenplan id={id} />
+  if (view === 'bibliothek') return <Bibliothek />
   if (view === 'termine') return <Kalender />
   if (view === 'praktikum') return <PraktikumPage phaseId={id} />
   if (view === 'rechner') return <Rechner />
@@ -220,7 +222,7 @@ function Overview() {
           <p className="sch-period">{pc.period.name}</p>
           <TermBar />
           {pc.overall != null ? (
-            <div className="sch-avg">
+            <a className="sch-avg" href={nhref('statistik')} title="Statistik öffnen">
               <span className="sch-avg-num" style={{ color: tone(pc.overall, sys) }}>
                 {avgText(pc.overall, sys)}
               </span>
@@ -229,7 +231,7 @@ function Overview() {
                 <br />
                 <em>{word(pc.overall, sys)}</em>
               </span>
-            </div>
+            </a>
           ) : (
             <h1 className="sch-title">{subs.length ? 'Bereit für deine erste Note.' : 'Willkommen.'}</h1>
           )}
