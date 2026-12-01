@@ -3508,16 +3508,12 @@ select.nf-input option {
   color: #a8c3a0;
   border-color: rgba(168, 195, 160, 0.35);
 }
-.sch-trend.up svg {
-  transform: rotate(-45deg);
-}
+
 .sch-trend.down {
   color: #d4917a;
   border-color: rgba(212, 145, 122, 0.35);
 }
-.sch-trend.down svg {
-  transform: rotate(45deg);
-}
+
 @media (max-width: 760px) {
   .sch-trend {
     align-self: center;

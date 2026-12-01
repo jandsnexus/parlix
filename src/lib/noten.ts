@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { todayStr, uid } from './util'
+import { deleteBlob } from './files'
 
 /* ============ Parlix Schule – Datenmodell, Speicher und Rechenlogik ============
  * Notensysteme:
@@ -756,6 +757,7 @@ export const noten = {
     set({ ...state, subjects: has ? state.subjects.map((s) => (s.id === sub.id ? sub : s)) : [...state.subjects, sub] })
   },
   removeSubject(id: string) {
+    dropFiles(state.grades.filter((g) => g.subjectId === id).flatMap((g) => g.files ?? []))
     set({ ...state, subjects: state.subjects.filter((s) => s.id !== id), grades: state.grades.filter((g) => g.subjectId !== id), exams: state.exams.filter((e) => e.subjectId !== id) })
   },
   saveGrade(g: Grade, examId?: string) {
@@ -789,6 +791,10 @@ export const noten = {
     if (state.periods.length <= 1) return
     const prak = state.praktika.filter((p) => p.periodId !== id)
     const subIds = new Set(state.subjects.filter((s) => s.periodId === id).map((s) => s.id))
+    dropFiles([
+      ...state.grades.filter((g) => subIds.has(g.subjectId)).flatMap((g) => g.files ?? []),
+      ...state.praktika.filter((p) => p.periodId === id).flatMap((p) => p.phases.flatMap((ph) => ph.files)),
+    ])
     const periods = state.periods.filter((p) => p.id !== id)
     set({
       ...state,
@@ -878,6 +884,11 @@ export const noten = {
 
 export function newGrade(sub: Subject, kind: Kind = 'Schulaufgabe'): Grade {
   return { id: uid('g'), subjectId: sub.id, kind, value: NaN, date: todayStr(), title: '', note: '' }
+}
+
+/** Fotos/Dateien im Gerätespeicher mitlöschen, wenn ihr Eintrag wegfällt */
+function dropFiles(files: FileMeta[]) {
+  for (const f of files) void deleteBlob(f.id).catch(() => undefined)
 }
 
 export function daysUntil(date: string): number {

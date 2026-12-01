@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Icon } from '../../components/Icon'
 import { Sphere } from '../../components/Sphere'
 import { openModes } from '../../components/ModeMenu'
@@ -155,6 +155,17 @@ export function GradeRow({ g, sub, system, t, onOpen, showSubject }: { g: Grade;
 
 /* ---------------- Übersicht ---------------- */
 
+/** heutiges Datum als Text – aktualisiert sich nach Mitternacht von selbst */
+function useToday() {
+  const fmt = () => new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })
+  const [t, setT] = useState(fmt)
+  useEffect(() => {
+    const id = window.setInterval(() => setT(fmt()), 60_000)
+    return () => window.clearInterval(id)
+  }, [])
+  return t
+}
+
 function Overview() {
   const st = useNoten()
   const pc = calcPeriod(st)
@@ -171,6 +182,7 @@ function Overview() {
   const graded = subs.filter((x) => x.calc.final != null).length
   const school = schoolLine(st.school)
   const trend = overallTrend(st)
+  const today = useToday()
 
   const addGrade = (sub?: Subject) => {
     const s = sub ?? subs[0]?.sub
@@ -182,7 +194,7 @@ function Overview() {
       <section className="sch-hero">
         <div className="sch-hero-text">
           <p className="sch-eyebrow">{school || 'Schule'}</p>
-          <p className="sch-date">{new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          <p className="sch-date">{today}</p>
           <p className="sch-period">{pc.period.name}</p>
           {pc.overall != null ? (
             <div className="sch-avg">
@@ -200,7 +212,7 @@ function Overview() {
           )}
           {trend && Math.abs(trend.delta) >= 0.01 && (
             <span className={`sch-trend ${trend.delta > 0 ? 'up' : 'down'}`}>
-              <Icon name={trend.delta > 0 ? 'next' : 'next'} size={13} />
+              <Icon name={trend.delta > 0 ? 'trend-up' : 'trend-down'} size={14} />
               {trend.delta > 0 ? 'besser' : 'schlechter'} um {comma(Math.abs(trend.delta), 2)} seit {dateText(trend.since)}
             </span>
           )}

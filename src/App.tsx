@@ -8,6 +8,7 @@ import { Morph } from './components/Morph'
 import Noten, { NOTEN_DOCK } from './pages/noten/Noten'
 import { SchoolIntro } from './components/SchoolIntro'
 import { isUnlocked, setUnlocked } from './lib/lock'
+import { clearSystemDialog, lastSystemDialog, markSystemDialog } from './lib/sysdialog'
 
 // Sprachbereich und Zugangscode erst bei Bedarf laden
 const loadLang = () => import('./LangArea')
@@ -76,7 +77,18 @@ export default function App() {
   )
   useEffect(() => {
     let hiddenAt = 0
+    // Foto-/Dateiauswahl, Drucken oder Teilen schicken die Seite kurz in den
+    // Hintergrund – danach darf kein Auftakt kommen (sonst wäre man raus)
+    const onPick = (e: Event) => {
+      const t = e.target as HTMLElement | null
+      if (t instanceof HTMLInputElement && t.type === 'file') markSystemDialog()
+    }
+    document.addEventListener('click', onPick, true)
     const replay = () => {
+      if (Date.now() - lastSystemDialog() < 3 * 60_000) {
+        clearSystemDialog()
+        return
+      }
       if (!window.location.hash.startsWith('#/noten')) return
       if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
       if (document.querySelector('.sheet-layer, .sch-viewer, .rd')) return
@@ -87,12 +99,17 @@ export default function App() {
     }
     const onVis = () => {
       if (document.hidden) hiddenAt = Date.now()
-      else if (hiddenAt && Date.now() - hiddenAt > 2500) replay()
+      else if (hiddenAt) {
+        // Homescreen-App: schon nach kurzer Zeit; im Browser-Tab (Laptop) erst nach längerer Pause
+        const standalone = window.matchMedia?.('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
+        if (Date.now() - hiddenAt > (standalone ? 2500 : 10 * 60_000)) replay()
+      }
     }
     const onShow = (e: PageTransitionEvent) => e.persisted && replay()
     document.addEventListener('visibilitychange', onVis)
     window.addEventListener('pageshow', onShow)
     return () => {
+      document.removeEventListener('click', onPick, true)
       document.removeEventListener('visibilitychange', onVis)
       window.removeEventListener('pageshow', onShow)
     }

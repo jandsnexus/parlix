@@ -6,6 +6,7 @@ import { SUBJECT_PRESETS, TT_COLORS, TT_DAYS, TT_DAYS_SHORT, courseSubject, deco
 import { nhref } from '../../lib/router'
 import { todayStr, uid } from '../../lib/util'
 import { DeleteButton, Field, Sheet } from './Sheets'
+import { markSystemDialog } from '../../lib/sysdialog'
 
 /* ================= Hilfen ================= */
 
@@ -73,7 +74,10 @@ export function TodayPlan() {
   const subs = st.subjects.filter((s) => s.periodId === st.activePeriod)
   const focus = focusDate(tt, now)
   const monday = mondayOf(focus)
-  const [sel, setSel] = useState(() => Math.max(0, weekday(focus)))
+  const focusIso = todayStr(focus)
+  const [pick, setPick] = useState<{ for: string; day: number } | null>(null)
+  const sel = pick && pick.for === focusIso ? pick.day : Math.max(0, weekday(focus))
+  const setSel = (day: number) => setPick({ for: focusIso, day })
   const date = addDays(monday, sel)
   const iso = todayStr(date)
   const isToday = iso === todayStr(now)
@@ -635,6 +639,7 @@ function ShareSheet({ onClose }: { onClose: () => void }) {
   const parsed = paste.trim() ? decodeTimetable(paste) : null
 
   const share = async () => {
+    markSystemDialog()
     try {
       if (navigator.share) {
         await navigator.share({ title: 'Stundenplan', text: 'Mein Stundenplan für Parlix', url: link })

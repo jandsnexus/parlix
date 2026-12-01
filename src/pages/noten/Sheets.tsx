@@ -145,7 +145,9 @@ export function GradeSheet({ initial, examId, onClose }: { initial: Grade; examI
   const photos = usePhotoDraft(initial.files ?? [])
   const done = useRef(false)
   const finishRef = useRef(photos.finish)
-  finishRef.current = photos.finish
+  useEffect(() => {
+    finishRef.current = photos.finish
+  })
   // ohne Speichern geschlossen: neu aufgenommene Fotos wieder entfernen
   useEffect(() => () => {
     if (!done.current) finishRef.current(false)

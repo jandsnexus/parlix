@@ -2,8 +2,11 @@
  * Druckdienst). Falls ein Gerät das Druckfenster aus der Homescreen-App nicht
  * öffnet, gibt es als Ausweg ein PDF über „Teilen“ → „Drucken“. */
 
+import { markSystemDialog } from './sysdialog'
+
 /** Druckfenster öffnen; Ergebnis: true, wenn es sich (nachweislich) geöffnet hat */
 export function openPrintDialog(): Promise<boolean> {
+  markSystemDialog()
   return new Promise((resolve) => {
     let opened = false
     const mq = window.matchMedia?.('print')
@@ -106,6 +109,7 @@ export async function imagesToPdf(blobs: Blob[]): Promise<Blob> {
 
 /** PDF über das Teilen-Menü anbieten (dort gibt es „Drucken“), sonst öffnen */
 export async function sharePdf(pdf: Blob, name: string): Promise<'shared' | 'opened' | 'cancelled'> {
+  markSystemDialog()
   const file = new File([pdf], name, { type: 'application/pdf' })
   try {
     if (navigator.canShare?.({ files: [file] })) {

@@ -4,6 +4,13 @@
  * - Dateien mit Hash im Namen (/assets/…): einmal laden, danach aus dem Speicher
  * - Sonstiges (Icons, Manifest): aus dem Speicher, im Hintergrund auffrischen */
 const CACHE = 'parlix-v1'
+const MAX_ASSETS = 120
+
+/** alte Programmdateien früherer Versionen wegräumen (sonst wächst der Speicher) */
+async function trim(cache) {
+  const keys = (await cache.keys()).filter((r) => r.url.includes('/assets/'))
+  for (const r of keys.slice(0, Math.max(0, keys.length - MAX_ASSETS))) await cache.delete(r)
+}
 
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (e) => {
@@ -50,7 +57,7 @@ self.addEventListener('fetch', (e) => {
         const hit = await cache.match(req)
         if (hit) return hit
         const res = await fetch(req)
-        if (res.ok) cache.put(req, res.clone())
+        if (res.ok) cache.put(req, res.clone()).then(() => trim(cache))
         return res
       }),
     )
