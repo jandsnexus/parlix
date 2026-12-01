@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import type { LangId, ModuleId } from '../data'
-import { LANG_ORDER, modulesFor } from '../data'
+import type { LangId, ModuleId } from '../data/types'
+import { LANG_ORDER, modulesFor } from '../data/languages'
 
 export interface Route {
   /** 'lang' = Sprachen, 'noten' = Notensystem */

@@ -140,11 +140,20 @@ body {
 
 body {
   min-height: 100vh;
+}
+/* Hintergrund-Leuchten als feste Ebene: wird beim Scrollen nicht neu gemalt
+ * (background-attachment: fixed ist auf Handys langsam bzw. wirkungslos) */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background-image:
     radial-gradient(900px 600px at 90% -10%, var(--blob1), transparent 60%),
     radial-gradient(700px 520px at -10% 30%, var(--blob2), transparent 60%),
     radial-gradient(800px 600px at 60% 110%, var(--blob3), transparent 60%);
-  background-attachment: fixed;
+  transform: translateZ(0);
 }
 
 #root {

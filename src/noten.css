@@ -4961,3 +4961,39 @@ a,
     animation: none !important;
   }
 }
+
+/* ===== Leistung: Glas-Karten ohne Hintergrund-Unschärfe =====
+ * Über dem ruhigen, dunklen Hintergrund sieht man den Unterschied nicht,
+ * aber jede unscharfe Karte kostet beim Scrollen spürbar Rechenleistung. */
+.sch-card,
+.sch-cal,
+.sch-phase,
+.rp,
+.nf-exam,
+.sch-list,
+.sch-info,
+.ft,
+.ft-list,
+.sch-kinds,
+.sch-stats,
+.sch-subj,
+.sch-who,
+.tt-card,
+.tt-grid,
+.tt-course,
+.mehr-tool,
+.tt-empty,
+.card,
+.module-card,
+.module-line,
+.lang-card {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.sch-subj,
+.sch-card,
+.tt-card,
+.tt-grid,
+.nf-exam {
+  background-color: rgba(21, 28, 42, 0.55);
+}

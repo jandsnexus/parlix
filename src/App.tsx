@@ -1,23 +1,18 @@
-import { useEffect, useState } from 'react'
-import { LANGUAGES, MODULES, MODULE_COLOR, modulesFor } from './data'
+import { Suspense, lazy, useEffect, useState } from 'react'
+import { LANGUAGES, MODULES } from './data/languages'
 import { Header } from './components/Header'
 import { Icon } from './components/Icon'
-import { href, nhref, useRoute } from './lib/router'
+import { nhref, useRoute } from './lib/router'
 import { ModeMenu } from './components/ModeMenu'
 import { Morph } from './components/Morph'
 import Noten, { NOTEN_DOCK } from './pages/noten/Noten'
-import { StoreProvider, useStore } from './lib/store'
-import { Gate } from './components/Gate'
 import { SchoolIntro } from './components/SchoolIntro'
 import { isUnlocked, setUnlocked } from './lib/lock'
-import Home from './pages/Home'
-import Dashboard from './pages/Dashboard'
-import Vocab from './pages/Vocab'
-import Grammar from './pages/Grammar'
-import Builder from './pages/Builder'
-import Progress from './pages/Progress'
-import Coach from './pages/Coach'
-import Roots from './pages/Roots'
+
+// Sprachbereich und Zugangscode erst bei Bedarf laden
+const loadLang = () => import('./LangArea')
+const LangArea = lazy(loadLang)
+const Gate = lazy(() => import('./components/Gate').then((m) => ({ default: m.Gate })))
 
 const THEME_COLORS = { de: '#06122B', fusha: '#061A10', fr: '#031B2E', darija: '#1A0507', noten: '#0F1522' }
 
@@ -25,11 +20,6 @@ function Shell() {
   const route = useRoute()
   const isNoten = route.area === 'noten'
   const theme = isNoten ? 'noten' : (route.lang ?? 'de')
-  const { state, updateSettings } = useStore()
-
-  useEffect(() => {
-    if (route.lang && state.settings.lastLang !== route.lang) updateSettings({ lastLang: route.lang })
-  }, [route.lang, state.settings.lastLang, updateSettings])
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -39,14 +29,11 @@ function Shell() {
     document.title = ['Parlix', l, m].filter(Boolean).join(' · ')
   }, [theme, route.lang, route.module, isNoten, route.view])
 
-  const lang = route.lang ? LANGUAGES[route.lang] : null
-  const mod = route.module ? MODULES.find((m) => m.id === route.module) : null
-
   if (isNoten) {
     const active = route.view === 'fach' ? undefined : route.view
     return (
       <>
-        <Header lang={null} area="noten" />
+        <Header />
         <main className="main" data-area="noten">
           <Noten view={route.view} id={route.id} />
         </main>
@@ -63,47 +50,7 @@ function Shell() {
     )
   }
 
-  return (
-    <>
-      <Header lang={route.lang} />
-      <main className="main" data-module={route.module ?? undefined}>
-        {lang && mod && (
-          <nav className="crumbs" aria-label="Brotkrümel">
-            <a href={href({ lang: lang.id })}>
-              <Icon name="back" size={16} />
-              {lang.name}
-            </a>
-            <span aria-hidden="true">/</span>
-            <span>{mod.name}</span>
-          </nav>
-        )}
-        {!lang && <Home />}
-        {lang && !mod && <Dashboard lang={lang} />}
-        {lang && mod?.id === 'vocab' && <Vocab lang={lang} />}
-        {lang && mod?.id === 'grammar' && <Grammar lang={lang} topicId={route.sub} />}
-        {lang && mod?.id === 'builder' && <Builder lang={lang} />}
-        {lang && mod?.id === 'progress' && <Progress lang={lang} />}
-        {lang && mod?.id === 'coach' && <Coach lang={lang} />}
-        {lang && mod?.id === 'roots' && <Roots lang={lang} />}
-      </main>
-      {lang && (
-        <nav className="module-dock" aria-label="Module">
-          {modulesFor(lang.id).map((m) => (
-            <a
-              key={m.id}
-              href={href({ lang: lang.id, module: m.id })}
-              className={route.module === m.id ? 'active' : ''}
-              style={{ ['--mc' as string]: `var(--c${MODULE_COLOR[m.id]})` }}
-            >
-              <Icon name={m.icon} size={20} />
-              <span>{m.short}</span>
-            </a>
-          ))}
-        </nav>
-      )}
-      <ModeMenu area="lang" />
-    </>
-  )
+  return <LangArea route={route} />
 }
 
 /** Nach so langer Zeit im Hintergrund (z. B. App gewechselt) werden die Sprachen wieder gesperrt */
@@ -182,12 +129,20 @@ export default function App() {
     }
   }, [])
 
+  // Während der Code eingegeben wird, den Sprachbereich schon vorladen
+  useEffect(() => {
+    if (route.area === 'lang') void loadLang()
+  }, [route.area])
+
   return (
-    <StoreProvider>
-      <Shell />
+    <>
+      <Suspense fallback={<div className="area-loading" />}>
+        <Shell />
+      </Suspense>
       <Morph />
       {intro != null && route.area === 'noten' && <SchoolIntro key={intro} runKey={intro} onDone={() => setIntro(null)} />}
       {needGate && (
+        <Suspense fallback={<div className="area-loading" />}>
         <Gate
           locked
           quick={booted}
@@ -197,7 +152,8 @@ export default function App() {
             window.location.hash = '#/noten'
           }}
         />
+        </Suspense>
       )}
-    </StoreProvider>
+    </>
   )
 }

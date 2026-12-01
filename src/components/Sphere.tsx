@@ -102,7 +102,10 @@ export function Sphere({
     let dtS = 1 / 60
     let chargeNow = 0
     let flashSeen = props.current.flashKey
-    document.fonts?.ready.then(() => renderer.makeGlyphSprites())
+    const remake = () => renderer.makeGlyphSprites()
+    document.fonts?.ready.then(remake)
+    // Schriften, die später nachladen (z. B. Arabisch), auch noch übernehmen
+    document.fonts?.addEventListener?.('loadingdone', remake)
 
     const frame = (now: number) => {
       const p = props.current
@@ -173,6 +176,7 @@ export function Sphere({
       io.disconnect()
       mo.disconnect()
       document.removeEventListener('visibilitychange', onVis)
+      document.fonts?.removeEventListener?.('loadingdone', remake)
     }
   }, [graph, chosen, animate, radius, colors?.accent, colors?.node])
 

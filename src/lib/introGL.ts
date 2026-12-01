@@ -1,7 +1,7 @@
-/* Futuristischer Auftakt (Three.js): tausende Lichtpunkte strömen spiralförmig
- * aus dem Raum herein, formen die Parlix-Kugel samt Umlaufring, eine
- * Lichtwelle läuft über die Oberfläche. Wird nur für den Auftakt geladen. */
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, PerspectiveCamera, Points, Scene, ShaderMaterial, WebGLRenderer } from 'three'
+/* Futuristischer Auftakt: tausende Lichtpunkte strömen spiralförmig aus dem
+ * Raum herein, formen die Parlix-Kugel samt Umlaufring, eine Lichtwelle läuft
+ * über die Oberfläche. Direkt mit WebGL (früher Three.js) – gleiches Bild,
+ * aber rund 130 KB weniger zu laden. */
 
 export interface IntroGL {
   /** Zeitpunkt (ms), ab dem die Kugel vollständig geformt ist */
@@ -13,6 +13,8 @@ export interface IntroGL {
 }
 
 const VERT = /* glsl */ `
+  uniform mat4 projectionMatrix;
+  uniform mat4 modelViewMatrix;
   attribute vec3 aStart;
   attribute vec3 aTarget;
   attribute float aDelay;
@@ -50,6 +52,7 @@ const VERT = /* glsl */ `
 `
 
 const FRAG = /* glsl */ `
+  precision mediump float;
   uniform vec3 uColor;
   uniform vec3 uHot;
   uniform float uFade;
@@ -65,21 +68,39 @@ const FRAG = /* glsl */ `
   }
 `
 
-export function startIntroGL(canvas: HTMLCanvasElement, opts: { small: boolean }): IntroGL | null {
-  let renderer: WebGLRenderer
-  try {
-    renderer = new WebGLRenderer({ canvas, alpha: true, antialias: false, powerPreference: 'high-performance' })
-  } catch {
-    return null
-  }
-  const dpr = Math.min(window.devicePixelRatio || 1, 2)
-  renderer.setPixelRatio(dpr)
-  renderer.setSize(window.innerWidth, window.innerHeight, false)
-  renderer.setClearColor(0x000000, 0)
+function perspective(fovDeg: number, aspect: number, near: number, far: number) {
+  const f = 1 / Math.tan((fovDeg * Math.PI) / 360)
+  const nf = 1 / (near - far)
+  return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0])
+}
 
-  const scene = new Scene()
-  const camera = new PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 100)
-  camera.position.set(0, 0, 9)
+const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
+
+export function startIntroGL(canvas: HTMLCanvasElement, opts: { small: boolean }): IntroGL | null {
+  const gl = canvas.getContext('webgl', { alpha: true, antialias: false, powerPreference: 'high-performance' })
+  if (!gl) return null
+  const dpr = Math.min(window.devicePixelRatio || 1, 2)
+  const W = window.innerWidth
+  const H = window.innerHeight
+  canvas.width = Math.round(W * dpr)
+  canvas.height = Math.round(H * dpr)
+  gl.viewport(0, 0, canvas.width, canvas.height)
+
+  const compile = (type: number, src: string) => {
+    const sh = gl.createShader(type)!
+    gl.shaderSource(sh, src)
+    gl.compileShader(sh)
+    return gl.getShaderParameter(sh, gl.COMPILE_STATUS) ? sh : null
+  }
+  const vs = compile(gl.VERTEX_SHADER, VERT)
+  const fs = compile(gl.FRAGMENT_SHADER, FRAG)
+  if (!vs || !fs) return null
+  const prog = gl.createProgram()!
+  gl.attachShader(prog, vs)
+  gl.attachShader(prog, fs)
+  gl.linkProgram(prog)
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null
+  gl.useProgram(prog)
 
   const N = opts.small ? 5200 : 9000
   const start = new Float32Array(N * 3)
@@ -135,34 +156,35 @@ export function startIntroGL(canvas: HTMLCanvasElement, opts: { small: boolean }
     if (Math.random() < 0.035) size[i] *= 2.4
     seed[i] = Math.random()
   }
-  const geo = new BufferGeometry()
-  geo.setAttribute('position', new BufferAttribute(target, 3))
-  geo.setAttribute('aStart', new BufferAttribute(start, 3))
-  geo.setAttribute('aTarget', new BufferAttribute(target, 3))
-  geo.setAttribute('aDelay', new BufferAttribute(delay, 1))
-  geo.setAttribute('aSize', new BufferAttribute(size, 1))
-  geo.setAttribute('aSeed', new BufferAttribute(seed, 1))
-  const mat = new ShaderMaterial({
-    vertexShader: VERT,
-    fragmentShader: FRAG,
-    transparent: true,
-    depthWrite: false,
-    blending: AdditiveBlending,
-    uniforms: {
-      uTime: { value: 0 },
-      uForm: { value: 0 },
-      uPulse: { value: 0 },
-      uPixel: { value: dpr },
-      uRot: { value: 0 },
-      uUnit: { value: 1 },
-      uCam: { value: 9 },
-      uFade: { value: 1 },
-      uColor: { value: new Color('#e4d3b4') },
-      uHot: { value: new Color('#fff6e4') },
-    },
-  })
-  const pts = new Points(geo, mat)
-  scene.add(pts)
+  const buffers: WebGLBuffer[] = []
+  const attr = (name: string, data: Float32Array, n: number) => {
+    const loc = gl.getAttribLocation(prog, name)
+    if (loc < 0) return
+    const buf = gl.createBuffer()!
+    buffers.push(buf)
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf)
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW)
+    gl.enableVertexAttribArray(loc)
+    gl.vertexAttribPointer(loc, n, gl.FLOAT, false, 0, 0)
+  }
+  attr('aStart', start, 3)
+  attr('aTarget', target, 3)
+  attr('aDelay', delay, 1)
+  attr('aSize', size, 1)
+  attr('aSeed', seed, 1)
+  const U = (n: string) => gl.getUniformLocation(prog, n)
+  const u = { time: U('uTime'), form: U('uForm'), pulse: U('uPulse'), pixel: U('uPixel'), rot: U('uRot'), unit: U('uUnit'), cam: U('uCam'), fade: U('uFade'), color: U('uColor'), hot: U('uHot'), proj: U('projectionMatrix'), mv: U('modelViewMatrix') }
+  const FOV = 36
+  gl.uniformMatrix4fv(u.proj, false, perspective(FOV, W / H, 0.1, 100))
+  gl.uniform1f(u.pixel, dpr)
+  gl.uniform3fv(u.color, hex('#e4d3b4'))
+  gl.uniform3fv(u.hot, hex('#fff6e4'))
+  gl.uniform1f(u.unit, 1)
+  gl.uniform1f(u.fade, 1)
+  gl.enable(gl.BLEND)
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE)
+  gl.disable(gl.DEPTH_TEST)
+  gl.clearColor(0, 0, 0, 0)
 
   const T_FORM = 1350
   const T_PULSE = 1400
@@ -171,18 +193,20 @@ export function startIntroGL(canvas: HTMLCanvasElement, opts: { small: boolean }
   let camZ = 9
   let camGoal = 4.6
   let fade: { from: number; ms: number } | null = null
+  const mv = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -9, 1])
   const loop = (now: number) => {
     const t = now - t0
-    const u = mat.uniforms
-    u.uTime.value = t / 1000
-    u.uForm.value = Math.min(1, t / T_FORM)
-    u.uRot.value = 0.9 + (t / 1000) * 0.55 + (1 - Math.min(1, t / T_FORM)) * 1.2
-    u.uPulse.value = t > T_PULSE ? Math.min(1, (t - T_PULSE) / 700) : 0
+    gl.uniform1f(u.time, t / 1000)
+    gl.uniform1f(u.form, Math.min(1, t / T_FORM))
+    gl.uniform1f(u.rot, 0.9 + (t / 1000) * 0.55 + (1 - Math.min(1, t / T_FORM)) * 1.2)
+    gl.uniform1f(u.pulse, t > T_PULSE ? Math.min(1, (t - T_PULSE) / 700) : 0)
     camZ += (camGoal - camZ) * 0.06
-    camera.position.z = camZ
-    u.uCam.value = camGoal
-    if (fade) u.uFade.value = Math.max(0, 1 - (now - fade.from) / fade.ms)
-    renderer.render(scene, camera)
+    mv[14] = -camZ
+    gl.uniformMatrix4fv(u.mv, false, mv)
+    gl.uniform1f(u.cam, camGoal)
+    if (fade) gl.uniform1f(u.fade, Math.max(0, 1 - (now - fade.from) / fade.ms))
+    gl.clear(gl.COLOR_BUFFER_BIT)
+    gl.drawArrays(gl.POINTS, 0, N)
     raf = requestAnimationFrame(loop)
   }
   raf = requestAnimationFrame(loop)
@@ -190,22 +214,20 @@ export function startIntroGL(canvas: HTMLCanvasElement, opts: { small: boolean }
   return {
     formed: T_FORM,
     setRadiusPx(px: number) {
-      const h = window.innerHeight
-      const tanHalf = Math.tan(((camera.fov / 2) * Math.PI) / 180)
-      camGoal = h / 2 / (px * tanHalf)
+      const tanHalf = Math.tan(((FOV / 2) * Math.PI) / 180)
+      camGoal = H / 2 / (px * tanHalf)
       camZ = camGoal * 1.55
       // Punktgröße an die Kugelgröße koppeln (Pixel pro 100 px Radius)
-      mat.uniforms.uUnit.value = (px / 100) * 1.3
+      gl.uniform1f(u.unit, (px / 100) * 1.3)
     },
     fadeOut(ms: number) {
       fade = { from: performance.now(), ms }
     },
     dispose() {
       cancelAnimationFrame(raf)
-      geo.dispose()
-      mat.dispose()
-      renderer.dispose()
-      renderer.forceContextLoss?.()
+      buffers.forEach((b) => gl.deleteBuffer(b))
+      gl.deleteProgram(prog)
+      gl.getExtension('WEBGL_lose_context')?.loseContext()
     },
   }
 }

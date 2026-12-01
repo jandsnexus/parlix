@@ -5,6 +5,10 @@ import { Icon } from './Icon'
 import { Sphere } from './Sphere'
 import { Vault } from './Vault'
 import { Portal } from './Portal'
+import '@fontsource/noto-naskh-arabic/arabic-600.css'
+
+// arabische Schrift für die Kugel schon laden, während der Code eingegeben wird
+void document.fonts?.load('600 40px "Noto Naskh Arabic"', 'سلام').catch(() => undefined)
 
 type Phase = 'charging' | 'code' | 'checking' | 'denied' | 'granted' | 'leaving' | 'cancel'
 
