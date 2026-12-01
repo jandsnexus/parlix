@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Icon } from '../../components/Icon'
 import type { Kind, System } from '../../lib/noten'
 import {
@@ -36,6 +36,7 @@ import { todayStr } from '../../lib/util'
 import { isUnlocked } from '../../lib/lock'
 import { Empty, GradePicker, Seg } from './Sheets'
 import { DatenSection } from './Backup'
+import { SchoolInfo } from './SchoolInfo'
 import { SchoolCard } from './Noten'
 
 function Head({ eyebrow, title }: { eyebrow: string; title: string }) {
@@ -607,8 +608,12 @@ export function LineChart({ points, system }: { points: { date: string; value: n
 
 /* ================= Mehr / Einstellungen ================= */
 
-export function Mehr() {
+export function Mehr({ focus }: { focus?: string } = {}) {
   const st = useNoten()
+  // Link „Deine Schule“ aus der Übersicht: direkt dorthin scrollen
+  useEffect(() => {
+    if (focus) window.setTimeout(() => document.getElementById(focus)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80)
+  }, [focus])
   const [name, setName] = useState('')
   const [sys, setSys] = useState<System>('noten')
   const [copy, setCopy] = useState(true)
@@ -657,10 +662,12 @@ export function Mehr() {
 
       <section className="sch-section">
         <div className="sch-section-head">
-          <h2>Du &amp; deine Schule</h2>
+          <h2>Du</h2>
         </div>
         <SchoolCard compact />
       </section>
+
+      <SchoolInfo />
 
       <section className="sch-section">
         <div className="sch-section-head">

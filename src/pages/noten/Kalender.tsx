@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react'
 import { Icon } from '../../components/Icon'
-import { SUBJECT_COLORS, blockDays, daysUntil, label, parseDate, phaseName, praktikumFor, tone, useNoten } from '../../lib/noten'
+import { SUBJECT_COLORS, blockDays, dateText, daysUntil, label, parseDate, phaseName, praktikumFor, tone, useNoten } from '../../lib/noten'
 import { todayStr } from '../../lib/util'
 import type { Open } from './Noten'
 import { ExamRow, GradeRow, Sheets, gradeFromExam } from './Noten'
 import { Empty, newExam } from './Sheets'
 import { nhref } from '../../lib/router'
+import { FERIEN, feiertagOn, feiertage, ferienOn } from '../../data/school'
+import { FerienHint } from './SchoolInfo'
 
 const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
 
@@ -61,6 +63,24 @@ export function Kalender() {
   const selGrades = gradesOn(sel)
   const selP = pDays.get(sel)
   const selEntry = entryOn(sel)
+  const selFree = (() => {
+    const fer = ferienOn(sel)
+    const fei = feiertagOn(sel)
+    if (fer && fer.kind === 'ferien') return { kind: 'ferien', name: fer.name, text: `${dateText(fer.start, { day: 'numeric', month: 'long' })} – ${dateText(fer.end, { day: 'numeric', month: 'long', year: 'numeric' })}${fei ? ` · ${fei}` : ''}` }
+    if (fer) return { kind: 'frei', name: fer.name, text: 'Schulfreier Tag in Bayern' }
+    if (fei) return { kind: 'frei', name: fei, text: 'Gesetzlicher Feiertag – schulfrei' }
+    return null
+  })()
+  // Ferien und Feiertage, die in den angezeigten Monat fallen
+  const monthFree = (() => {
+    const first = todayStr(new Date(month.getFullYear(), month.getMonth(), 1))
+    const last = todayStr(new Date(month.getFullYear(), month.getMonth() + 1, 0))
+    const out: { key: string; kind: string; name: string; range: string; date: string }[] = []
+    const fmt = (d: string) => dateText(d, { day: 'numeric', month: 'numeric' })
+    for (const f of FERIEN) if (f.end >= first && f.start <= last) out.push({ key: f.name + f.start, kind: f.kind === 'ferien' ? 'ferien' : 'frei', name: f.name, range: f.start === f.end ? fmt(f.start) : `${fmt(f.start)} – ${fmt(f.end)}`, date: f.start < first ? first : f.start })
+    for (const [d, name] of feiertage(month.getFullYear())) if (d >= first && d <= last && parseDate(d).getDay() % 6 !== 0) out.push({ key: d, kind: 'frei', name, range: fmt(d), date: d })
+    return out.sort((a, b) => a.date.localeCompare(b.date))
+  })()
   const upcoming = exams.filter((e) => !e.gradeId && daysUntil(e.date) >= 0).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8)
   const past = exams.filter((e) => daysUntil(e.date) < 0 || !!e.gradeId).sort((a, b) => b.date.localeCompare(a.date))
   const missingCount = past.filter((e) => !e.gradeId && e.kind !== 'Sonstiges').length
@@ -76,6 +96,7 @@ export function Kalender() {
       <header className="sch-head">
         <p className="sch-eyebrow">Kalender</p>
         <h1 className="sch-title">{month.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</h1>
+        <FerienHint />
       </header>
 
       <section className="sch-cal">
@@ -100,14 +121,20 @@ export function Kalender() {
             const ex = examsOn(c.iso)
             const gr = gradesOn(c.iso)
             const p = pDays.has(c.iso)
+            const fer = ferienOn(c.iso)
+            const fei = feiertagOn(c.iso)
+            // Ferienband: Anfang/Ende abrunden, Wochenzeilen sauber umbrechen
+            const wd = parseDate(c.iso).getDay()
+            const ferCls = fer ? `fer ${fer.kind === 'frei' ? 'frei' : ''} ${fer.start === c.iso || wd === 1 ? 'f-s' : ''} ${fer.end === c.iso || wd === 0 ? 'f-e' : ''}` : ''
             return (
               <button
                 key={c.iso}
                 type="button"
                 role="gridcell"
                 aria-selected={sel === c.iso}
-                aria-label={`${parseDate(c.iso).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}${ex.length ? `, ${ex.length} Termin${ex.length > 1 ? 'e' : ''}` : ''}${p ? ', Praktikum' : ''}`}
-                className={`sch-day ${c.inMonth ? '' : 'out'} ${c.weekend ? 'we' : ''} ${c.iso === today ? 'today' : ''} ${sel === c.iso ? 'sel' : ''} ${p ? 'prak' : ''}`}
+                aria-label={`${parseDate(c.iso).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}${ex.length ? `, ${ex.length} Termin${ex.length > 1 ? 'e' : ''}` : ''}${p ? ', Praktikum' : ''}${fer ? `, ${fer.name}` : ''}${fei ? `, Feiertag: ${fei}` : ''}`}
+                title={fer?.name ?? fei}
+                className={`sch-day ${c.inMonth ? '' : 'out'} ${c.weekend ? 'we' : ''} ${c.iso === today ? 'today' : ''} ${sel === c.iso ? 'sel' : ''} ${p ? 'prak' : ''} ${ferCls} ${fei ? 'feiertag' : ''}`}
                 onClick={() => setSel(c.iso)}
               >
                 <span className="sch-day-n">{c.day}</span>
@@ -121,7 +148,24 @@ export function Kalender() {
             )
           })}
         </div>
+        {monthFree.length > 0 && (
+          <div className="sch-cal-free">
+            {monthFree.map((f) => (
+              <button key={f.key} type="button" className={`sch-free-chip ${f.kind}`} onClick={() => setSel(f.date)}>
+                <i />
+                <strong>{f.name}</strong>
+                <span>{f.range}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="sch-cal-legend">
+          <span>
+            <i className="lg-fer" /> Ferien
+          </span>
+          <span>
+            <i className="lg-fei" /> Feiertag
+          </span>
           <span>
             <i className="lg-exam" /> Termin
           </span>
@@ -160,6 +204,15 @@ export function Kalender() {
           )}
         </div>
         <div className="sch-agenda">
+          {selFree && (
+            <div className={`sch-agenda-free ${selFree.kind}`}>
+              <Icon name="sparkle" size={18} />
+              <span>
+                <strong>{selFree.name}</strong>
+                <span>{selFree.text}</span>
+              </span>
+            </div>
+          )}
           {selP && (
             <a className="sch-agenda-prak" href={nhref('praktikum', selP.id)}>
               <Icon name="briefcase" size={18} />
@@ -180,7 +233,7 @@ export function Kalender() {
               ))}
             </div>
           )}
-          {!selP && !selExams.length && !selGrades.length && (
+          {!selP && !selExams.length && !selGrades.length && !selFree && (
             <Empty compact icon="calendar" title="Nichts eingetragen" text="Kein Termin und keine Note an diesem Tag." action={subs.length ? { label: 'Termin', onClick: () => setOpen({ kind: 'exam', exam: newExam(subs[0], sel) }) } : undefined} />
           )}
         </div>

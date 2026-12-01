@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { todayStr, uid } from './util'
 import { deleteBlob, listBlobIds } from './files'
+import { SCHOOL, freeReason } from '../data/school'
 
 /* ============ Parlix Schule – Datenmodell, Speicher und Rechenlogik ============
  * Notensysteme:
@@ -595,7 +596,9 @@ export function blockDays(b: { start: string; end: string; days: number[] }): st
   const end = parseDate(b.end)
   let guard = 0
   while (d <= end && guard++ < 800) {
-    if (b.days.includes(isoWeekday(d))) out.push(todayStr(d))
+    // Ferien und Feiertage gelten auch im Praktikum (fpA-Handbuch)
+    const iso = todayStr(d)
+    if (b.days.includes(isoWeekday(d)) && !freeReason(iso)) out.push(iso)
     d.setDate(d.getDate() + 1)
   }
   return out
@@ -682,7 +685,7 @@ function fresh(): NotenState {
   const p: Period = { id: uid('p'), name: halfName(), system: 'noten', created: Date.now() }
   return {
     v: 3,
-    school: { student: '', name: '', type: '', town: '', klasse: '' },
+    school: { student: '', name: SCHOOL.name, type: SCHOOL.type, town: SCHOOL.city, klasse: '' },
     periods: [p],
     activePeriod: p.id,
     subjects: [],
@@ -716,7 +719,8 @@ function migrate(raw: unknown): NotenState | null {
   const active = periods.some((p) => p.id === s.activePeriod) ? (s.activePeriod as string) : periods[0].id
   return {
     v: 3,
-    school: { ...d.school, ...((s.school ?? {}) as Partial<School>) },
+    // Parlix gehört fest zur RWF-FOS – Schule, Art und Ort sind nicht wählbar
+    school: { ...d.school, ...((s.school ?? {}) as Partial<School>), name: SCHOOL.name, type: SCHOOL.type, town: SCHOOL.city },
     periods,
     activePeriod: active,
     subjects: list('subjects').map((x) => ({
@@ -811,7 +815,7 @@ export const getNoten = () => state
 
 export const noten = {
   setSchool(p: Partial<School>) {
-    set({ ...state, school: { ...state.school, ...p } })
+    set({ ...state, school: { ...state.school, ...p, name: SCHOOL.name, type: SCHOOL.type, town: SCHOOL.city } })
   },
   addSubjects(names: string[]) {
     const pid = state.activePeriod
@@ -1024,5 +1028,5 @@ export function initials(name: string): string {
 }
 
 export function schoolLine(s: School): string {
-  return [s.name, s.klasse ? `Klasse ${s.klasse}` : ''].filter(Boolean).join(' · ')
+  return [SCHOOL.short, s.klasse ? `Klasse ${s.klasse}` : ''].filter(Boolean).join(' · ')
 }

@@ -4,7 +4,6 @@ import { Sphere } from '../../components/Sphere'
 import { openModes } from '../../components/ModeMenu'
 import type { Exam, Grade, PraktikumEntry, PraktikumPhase, Subject, System } from '../../lib/noten'
 import {
-  SCHOOL_TYPES,
   SUBJECT_COLORS,
   SUBJECT_PRESETS,
   avgText,
@@ -37,6 +36,8 @@ import { Bibliothek } from './Galaxy'
 import { PraktikumPage } from './Praktikum'
 import { Rechner, Statistik, Mehr, LineChart } from './NotenExtra'
 import { ImportWelcome } from './Backup'
+import { SCHOOL, fpaGroup } from '../../data/school'
+import { FerienHint } from './SchoolInfo'
 
 export const NOTEN_DOCK = [
   { view: undefined, label: 'Übersicht', icon: 'grade' },
@@ -84,7 +85,7 @@ export default function Noten({ view, id }: { view?: string; id?: string }) {
   if (view === 'praktikum') return <PraktikumPage phaseId={id} />
   if (view === 'rechner') return <Rechner />
   if (view === 'statistik') return <Statistik />
-  if (view === 'einstellungen') return <Mehr />
+  if (view === 'einstellungen') return <Mehr focus={id} />
   return <Overview />
 }
 
@@ -217,11 +218,18 @@ function Overview() {
   return (
     <div className="page sch-page">
       <section className="sch-hero">
+        {/* Die Skulptur vor unserer Schule – Parlix ist für die RWF-FOS gemacht */}
+        <div className="sch-hero-photo" aria-hidden="true">
+          <img src={SCHOOL.photo} alt="" decoding="async" fetchPriority="high" />
+        </div>
         <div className="sch-hero-text">
-          <p className="sch-eyebrow">{school || 'Schule'}</p>
+          <a className="sch-eyebrow sch-school-link" href={nhref('einstellungen', 'schule')} title="Infos zu deiner Schule">
+            {school}
+          </a>
           <p className="sch-date">{today}</p>
           <p className="sch-period">{pc.period.name}</p>
           <TermBar />
+          <FerienHint />
           {pc.overall != null ? (
             <a className="sch-avg" href={nhref('statistik')} title="Statistik öffnen">
               <span className="sch-avg-num" style={{ color: tone(pc.overall, sys) }}>
@@ -264,8 +272,8 @@ function Overview() {
         </button>
       </section>
 
-      {!st.school.name && subs.length === 0 && st.grades.length === 0 && <ImportWelcome />}
-      {!st.school.name && <SchoolCard />}
+      {!st.school.student && subs.length === 0 && st.grades.length === 0 && <ImportWelcome />}
+      {!st.school.student && <SchoolCard />}
       {subs.length === 0 && <QuickStart system={sys} onCustom={() => setOpen({ kind: 'subject', subject: noten.newSubject() })} />}
 
       <TodayPlan />
@@ -356,53 +364,36 @@ function Overview() {
 
 export function SchoolCard({ compact }: { compact?: boolean }) {
   const st = useNoten()
-  const [s, setS] = useState(st.school)
+  const [s, setS] = useState({ student: st.school.student, klasse: st.school.klasse })
   const [saved, setSaved] = useState(false)
-  const changed = JSON.stringify(s) !== JSON.stringify(st.school)
+  const changed = s.student !== st.school.student || s.klasse !== st.school.klasse
+  const group = fpaGroup(s.klasse)
   return (
     <section className={`sch-card ${compact ? 'compact' : ''}`}>
       {!compact && (
         <div className="sch-card-head">
-          <h2>Deine Schule</h2>
-          <p>Damit Parlix weiß, wo du lernst.</p>
+          <h2>Willkommen an der RWF-FOS</h2>
+          <p>Sag Parlix, wie du heißt und in welche Klasse du gehst.</p>
         </div>
       )}
-      <label className="nf-field">
-        <span className="nf-label">Dein Name</span>
-        <input className="nf-input" value={s.student} placeholder="Vor- und Nachname" autoComplete="name" onChange={(e) => setS({ ...s, student: e.target.value })} />
-      </label>
       <div className="nf-row2">
         <label className="nf-field">
-          <span className="nf-label">Name der Schule</span>
-          <input className="nf-input" value={s.name} placeholder="z. B. FOS Augsburg" onChange={(e) => setS({ ...s, name: e.target.value })} />
-        </label>
-        <label className="nf-field">
-          <span className="nf-label">Schulart</span>
-          <select className="nf-input" value={s.type} onChange={(e) => setS({ ...s, type: e.target.value })}>
-            <option value="">wählen …</option>
-            {SCHOOL_TYPES.map((x) => (
-              <option key={x} value={x}>
-                {x}
-              </option>
-            ))}
-          </select>
+          <span className="nf-label">Dein Name</span>
+          <input className="nf-input" value={s.student} placeholder="Vor- und Nachname" autoComplete="name" onChange={(e) => setS({ ...s, student: e.target.value })} />
         </label>
         <label className="nf-field">
           <span className="nf-label">Klasse</span>
-          <input className="nf-input" value={s.klasse} placeholder="z. B. 11b" onChange={(e) => setS({ ...s, klasse: e.target.value })} />
-        </label>
-        <label className="nf-field">
-          <span className="nf-label">Ort</span>
-          <input className="nf-input" value={s.town} placeholder="optional" onChange={(e) => setS({ ...s, town: e.target.value })} />
+          <input className="nf-input" value={s.klasse} placeholder="z. B. 11E" autoCapitalize="characters" onChange={(e) => setS({ ...s, klasse: e.target.value.toUpperCase() })} />
         </label>
       </div>
+      {group && <p className="sch-hint">Praktikum: Zeitgruppe {group} ({group === 'A' ? '11A–F' : '11G–L'})</p>}
       <div className="sch-actions">
         <button
           type="button"
           className="btn btn-primary"
-          disabled={(!s.name.trim() && !s.student.trim()) || !changed}
+          disabled={!s.student.trim() || !changed}
           onClick={() => {
-            noten.setSchool({ student: s.student.trim(), name: s.name.trim(), type: s.type, klasse: s.klasse.trim(), town: s.town.trim() })
+            noten.setSchool({ student: s.student.trim(), klasse: s.klasse.trim() })
             setSaved(true)
           }}
         >

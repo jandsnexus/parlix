@@ -13,6 +13,7 @@ import {
   getNoten,
   label,
   parseDate,
+  periodRange,
   noten,
   phaseName,
   phaseOfDate,
@@ -29,6 +30,8 @@ import { todayStr, uid } from '../../lib/util'
 import type { Open } from './Noten'
 import { Sheets } from './Noten'
 import { Empty } from './Sheets'
+import { FPA_2026, fpaGroup } from '../../data/school'
+import { toast } from '../../lib/toast'
 
 const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
 
@@ -92,6 +95,8 @@ function PraktikumOverview({ p }: { p: Praktikum }) {
           <Icon name="next" size={18} />
         </a>
       )}
+
+      <FpaPlan p={p} />
 
       <section className="sch-phases">
         {p.phases.map((ph) => {
@@ -1029,5 +1034,40 @@ function Viewer({ f, onClose, onDelete }: { f: FileMeta; onClose: () => void; on
         </div>
       </div>
     </div>
+  )
+}
+
+/** Praktikumsblöcke der eigenen Zeitgruppe aus dem fpA-Plan der Schule übernehmen */
+function FpaPlan({ p }: { p: Praktikum }) {
+  const st = useNoten()
+  const group = fpaGroup(st.school.klasse)
+  if (!group) return null
+  const period = st.periods.find((x) => x.id === st.activePeriod)!
+  const r = periodRange(period)
+  const plan = FPA_2026[group]
+  // Halbjahr anhand des Zeitraums wählen
+  const blocks = [plan.h1, plan.h2].find((h) => h[0].start >= r.start && h[0].start <= r.end)
+  if (!blocks) return null
+  const same = blocks.every((b, i) => p.phases[i] && p.phases[i].start === b.start && p.phases[i].end === b.end)
+  if (same) return null
+  const fmt = (d: string) => dateText(d, { day: 'numeric', month: 'short' })
+  return (
+    <section className="fpa-plan">
+      <div>
+        <strong>Praktikumsplan der RWF-FOS · Zeitgruppe {group}</strong>
+        <span>{blocks.map((b) => `${fmt(b.start)} – ${fmt(b.end)}`).join(' · ')}</span>
+      </div>
+      <button
+        type="button"
+        className="btn btn-primary"
+        onClick={() => {
+          const before = noten.snapshot()
+          noten.setPraktikum({ phases: p.phases.map((ph, i) => (blocks[i] ? { ...ph, start: blocks[i].start, end: blocks[i].end, days: [1, 2, 3, 4, 5] } : ph)) })
+          toast('Praktikumszeiten übernommen', { sub: `Zeitgruppe ${group} · Ferien und Feiertage sind frei`, icon: 'check', undo: () => noten.restore(before) })
+        }}
+      >
+        Übernehmen
+      </button>
+    </section>
   )
 }
