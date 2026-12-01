@@ -4668,9 +4668,11 @@ a,
   display: none;
 }
 @media print {
+  /* Keine feste Seitenhöhe: iPhone/Android ziehen je nach Papier (A4, Letter)
+   * und Drucker einen Rand ab – eine feste Höhe lief sonst auf ein zweites,
+   * leeres Blatt über. */
   @page {
-    size: A4 portrait;
-    margin: 0;
+    margin: 10mm;
   }
   html,
   body {
@@ -4678,6 +4680,8 @@ a,
     background-image: none !important;
     margin: 0 !important;
     padding: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
   }
   body > *:not(.print-root) {
     display: none !important;
@@ -4686,25 +4690,24 @@ a,
     display: block !important;
   }
   .print-page {
-    width: 210mm;
-    height: 296mm;
-    box-sizing: border-box;
-    padding: 7mm;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-    break-after: page;
-    page-break-after: always;
+    display: block;
+    margin: 0;
+    padding: 0;
+    text-align: center;
     break-inside: avoid;
+    page-break-inside: avoid;
   }
-  .print-page:last-child {
-    break-after: auto;
-    page-break-after: auto;
+  .print-page + .print-page {
+    break-before: page;
+    page-break-before: always;
   }
   .print-page img {
+    display: block;
+    margin: 0 auto;
     max-width: 100%;
-    max-height: 100%;
+    max-height: 245mm;
+    width: auto;
+    height: auto;
     object-fit: contain;
   }
 }
