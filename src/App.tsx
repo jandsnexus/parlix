@@ -7,6 +7,8 @@ import { ModeMenu } from './components/ModeMenu'
 import { Morph } from './components/Morph'
 import Noten, { NOTEN_DOCK } from './pages/noten/Noten'
 import { SchoolIntro } from './components/SchoolIntro'
+import { Toaster } from './components/Toaster'
+import { gcFiles } from './lib/noten'
 import { isUnlocked, setUnlocked } from './lib/lock'
 import { clearSystemDialog, lastSystemDialog, markSystemDialog } from './lib/sysdialog'
 
@@ -147,6 +149,12 @@ export default function App() {
     }
   }, [])
 
+  // Beim Start in Ruhe verwaiste Fotos/Dateien aufräumen
+  useEffect(() => {
+    const id = window.setTimeout(() => void gcFiles(), 8000)
+    return () => window.clearTimeout(id)
+  }, [])
+
   // Während der Code eingegeben wird, den Sprachbereich schon vorladen
   useEffect(() => {
     if (route.area === 'lang') void loadLang()
@@ -158,6 +166,7 @@ export default function App() {
         <Shell />
       </Suspense>
       <Morph />
+      <Toaster />
       {intro != null && route.area === 'noten' && <SchoolIntro key={intro} runKey={intro} onDone={() => setIntro(null)} />}
       {needGate && (
         <Suspense fallback={<div className="area-loading" />}>

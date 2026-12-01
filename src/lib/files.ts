@@ -31,6 +31,9 @@ function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T
   )
 }
 
+/** alle gespeicherten Datei-IDs (für das Aufräumen) */
+export const listBlobIds = () => tx('readonly', (s) => s.getAllKeys()).then((k) => k.map(String))
+
 export const putBlob = (id: string, blob: Blob) => tx('readwrite', (s) => s.put(blob, id)).then(() => undefined)
 export const getBlob = (id: string) => tx<Blob | undefined>('readonly', (s) => s.get(id) as IDBRequest<Blob | undefined>)
 export const deleteBlob = (id: string) => tx('readwrite', (s) => s.delete(id)).then(() => undefined)

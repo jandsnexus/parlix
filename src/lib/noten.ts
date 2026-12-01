@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { todayStr, uid } from './util'
-import { deleteBlob } from './files'
+import { deleteBlob, listBlobIds } from './files'
 
 /* ============ Parlix Schule – Datenmodell, Speicher und Rechenlogik ============
  * Notensysteme:
@@ -23,6 +23,9 @@ export interface Period {
   name: string
   system: System
   created: number
+  /** Beginn/Ende (sonst aus dem Namen geschätzt, z. B. „1. Halbjahr 2026/27“) */
+  start?: string
+  end?: string
 }
 
 export interface Subject {
@@ -600,6 +603,31 @@ function schoolYear(d = new Date()): string {
   const start = d.getMonth() >= 7 ? y : y - 1
   return `${start}/${String((start + 1) % 100).padStart(2, '0')}`
 }
+/** Zeitraum eines Halbjahrs (eingetragen oder aus dem Namen abgeleitet) */
+export function periodRange(p: Period): { start: string; end: string; guessed: boolean } {
+  if (p.start && p.end) return { start: p.start, end: p.end, guessed: false }
+  const m = p.name.match(/(\d{4})\s*\/\s*(\d{2,4})/)
+  const y = m ? Number(m[1]) : new Date(p.created).getFullYear() - (new Date(p.created).getMonth() < 7 ? 1 : 0)
+  const second = /^\s*2\b|2\.\s*halbjahr|zweite/i.test(p.name)
+  return second
+    ? { start: p.start ?? `${y + 1}-02-16`, end: p.end ?? `${y + 1}-07-31`, guessed: true }
+    : { start: p.start ?? `${y}-09-15`, end: p.end ?? `${y + 1}-02-13`, guessed: true }
+}
+
+/** Fortschritt im Halbjahr für die Übersicht */
+export function periodProgress(p: Period, today = todayStr()) {
+  const { start, end } = periodRange(p)
+  const a = parseDate(start).getTime()
+  const b = parseDate(end).getTime()
+  const t = parseDate(today).getTime()
+  const week = 7 * 86400000
+  const total = Math.max(1, Math.round((b - a) / week))
+  if (t < a) return { state: 'before' as const, start, end, pct: 0, week: 0, total, left: total }
+  if (t > b) return { state: 'after' as const, start, end, pct: 1, week: total, total, left: 0 }
+  const wk = Math.min(total, Math.floor((t - a) / week) + 1)
+  return { state: 'running' as const, start, end, pct: (t - a) / (b - a), week: wk, total, left: Math.max(0, Math.ceil((b - t) / week)) }
+}
+
 export function halfName(d = new Date()): string {
   const m = d.getMonth()
   return `${m >= 7 || m === 0 ? '1' : '2'}. Halbjahr ${schoolYear(d)}`
@@ -757,7 +785,6 @@ export const noten = {
     set({ ...state, subjects: has ? state.subjects.map((s) => (s.id === sub.id ? sub : s)) : [...state.subjects, sub] })
   },
   removeSubject(id: string) {
-    dropFiles(state.grades.filter((g) => g.subjectId === id).flatMap((g) => g.files ?? []))
     set({ ...state, subjects: state.subjects.filter((s) => s.id !== id), grades: state.grades.filter((g) => g.subjectId !== id), exams: state.exams.filter((e) => e.subjectId !== id) })
   },
   saveGrade(g: Grade, examId?: string) {
@@ -791,10 +818,6 @@ export const noten = {
     if (state.periods.length <= 1) return
     const prak = state.praktika.filter((p) => p.periodId !== id)
     const subIds = new Set(state.subjects.filter((s) => s.periodId === id).map((s) => s.id))
-    dropFiles([
-      ...state.grades.filter((g) => subIds.has(g.subjectId)).flatMap((g) => g.files ?? []),
-      ...state.praktika.filter((p) => p.periodId === id).flatMap((p) => p.phases.flatMap((ph) => ph.files)),
-    ])
     const periods = state.periods.filter((p) => p.id !== id)
     set({
       ...state,
@@ -877,6 +900,13 @@ export const noten = {
   reset() {
     set(fresh())
   },
+  /** Zustand merken / wiederherstellen (für „Rückgängig“) */
+  snapshot(): NotenState {
+    return state
+  },
+  restore(s: NotenState) {
+    set(s)
+  },
   _replace(s: NotenState) {
     set(s)
   },
@@ -886,9 +916,21 @@ export function newGrade(sub: Subject, kind: Kind = 'Schulaufgabe'): Grade {
   return { id: uid('g'), subjectId: sub.id, kind, value: NaN, date: todayStr(), title: '', note: '' }
 }
 
-/** Fotos/Dateien im Gerätespeicher mitlöschen, wenn ihr Eintrag wegfällt */
-function dropFiles(files: FileMeta[]) {
-  for (const f of files) void deleteBlob(f.id).catch(() => undefined)
+/** Fotos/Dateien, auf die nichts mehr verweist, aus dem Gerätespeicher räumen.
+ * Junge Dateien (< 30 Min) bleiben – sie können gerade in einem offenen
+ * Formular hängen oder per „Rückgängig“ zurückkommen. */
+export async function gcFiles() {
+  const used = new Set<string>()
+  for (const g of state.grades) for (const f of g.files ?? []) used.add(f.id)
+  for (const p of state.praktika) for (const ph of p.phases) for (const f of ph.files) used.add(f.id)
+  const ids = await listBlobIds().catch(() => [] as string[])
+  const now = Date.now()
+  for (const id of ids) {
+    if (used.has(id)) continue
+    const t = parseInt(id.split('-')[1] ?? '', 36)
+    if (!Number.isFinite(t) || now - t < 30 * 60_000) continue
+    await deleteBlob(id).catch(() => undefined)
+  }
 }
 
 export function daysUntil(date: string): number {

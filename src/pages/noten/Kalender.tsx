@@ -4,7 +4,7 @@ import { SUBJECT_COLORS, blockDays, daysUntil, label, parseDate, phaseName, prak
 import { todayStr } from '../../lib/util'
 import type { Open } from './Noten'
 import { ExamRow, GradeRow, Sheets, gradeFromExam } from './Noten'
-import { newExam } from './Sheets'
+import { Empty, newExam } from './Sheets'
 import { nhref } from '../../lib/router'
 
 const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
@@ -180,7 +180,9 @@ export function Kalender() {
               ))}
             </div>
           )}
-          {!selP && !selExams.length && !selGrades.length && <p className="sch-empty">Nichts eingetragen.</p>}
+          {!selP && !selExams.length && !selGrades.length && (
+            <Empty compact icon="calendar" title="Nichts eingetragen" text="Kein Termin und keine Note an diesem Tag." action={subs.length ? { label: 'Termin', onClick: () => setOpen({ kind: 'exam', exam: newExam(subs[0], sel) }) } : undefined} />
+          )}
         </div>
       </section>
 
@@ -213,11 +215,7 @@ export function Kalender() {
         </section>
       )}
 
-      {!subs.length && (
-        <p className="sch-empty">
-          Lege zuerst auf der Übersicht deine Fächer an, dann kannst du Termine eintragen.
-        </p>
-      )}
+      {!subs.length && <Empty icon="grade" title="Noch keine Fächer" text="Lege zuerst deine Fächer an, dann kannst du Termine eintragen." action={{ label: 'Zur Übersicht', href: nhref() }} />}
 
       <Sheets open={open} setOpen={setOpen} />
     </div>

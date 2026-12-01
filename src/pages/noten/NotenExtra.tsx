@@ -26,6 +26,7 @@ import {
   percentToPoints,
   pointsLabel,
   pointsToNote,
+  periodRange,
   tone,
   useNoten,
   word,
@@ -33,7 +34,7 @@ import {
 import { nhref } from '../../lib/router'
 import { todayStr } from '../../lib/util'
 import { isUnlocked } from '../../lib/lock'
-import { GradePicker, Seg } from './Sheets'
+import { Empty, GradePicker, Seg } from './Sheets'
 import { blobToDataUrl, clearBlobs, dataUrlToBlob, getBlob, putBlob } from '../../lib/files'
 import { SchoolCard } from './Noten'
 
@@ -347,7 +348,7 @@ export function Statistik() {
     return (
       <div className="page sch-page">
         <Head eyebrow="Statistik" title="Noch leer" />
-        <p className="sch-empty">Sobald du Noten einträgst, siehst du hier Verlauf, Verteilung und Fächervergleich.</p>
+        <Empty icon="chart" title="Noch keine Statistik" text="Sobald du Noten einträgst, siehst du hier Verlauf, Verteilung und Fächervergleich." action={{ label: 'Note eintragen', href: nhref() }} />
       </div>
     )
 
@@ -736,6 +737,16 @@ export function Mehr() {
                     </option>
                   ))}
                 </select>
+                <div className="nf-row2 nf-dates">
+                  <label className="nf-field">
+                    <span className="nf-label">Beginn</span>
+                    <input className="nf-input" type="date" value={periodRange(p).start} onChange={(e) => noten.savePeriod({ ...p, start: e.target.value || undefined, end: p.end ?? periodRange(p).end })} />
+                  </label>
+                  <label className="nf-field">
+                    <span className="nf-label">Ende</span>
+                    <input className="nf-input" type="date" value={periodRange(p).end} onChange={(e) => noten.savePeriod({ ...p, end: e.target.value || undefined, start: p.start ?? periodRange(p).start })} />
+                  </label>
+                </div>
                 <div className="sch-actions">
                   {p.id === st.activePeriod ? (
                     <span className="nf-pill">aktiv</span>

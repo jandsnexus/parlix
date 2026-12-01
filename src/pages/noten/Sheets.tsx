@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { ReactNode, TouchEvent as RTouchEvent } from 'react'
 import { Icon } from '../../components/Icon'
 import type { Exam, Grade, Kind, PraktikumEntry, PraktikumPhase, Subject, System } from '../../lib/noten'
-import { EXAM_KINDS, KINDS, SUBJECT_COLORS, SUBJECT_PRESETS, avgText, calcSubject, finalText, gradesOf, noten, options, phaseName, praktikumFor, tone, useNoten } from '../../lib/noten'
+import { gcFiles } from '../../lib/noten'
+import { toast } from '../../lib/toast'
+import { EXAM_KINDS, KINDS, parseDate, SUBJECT_COLORS, SUBJECT_PRESETS, avgText, calcSubject, finalText, gradesOf, noten, options, phaseName, praktikumFor, tone, useNoten } from '../../lib/noten'
 import { todayStr, uid } from '../../lib/util'
 import { PhotoField, usePhotoDraft } from './photos'
 
@@ -27,11 +29,38 @@ export function Sheet({ title, onClose, children, footer }: { title: string; onC
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  // Handy: am Griff oder Kopf nach unten wischen schließt das Fenster
+  const drag = useRef<{ y: number; t: number; dy: number } | null>(null)
+  const onStart = (e: RTouchEvent) => {
+    if (window.innerWidth > 760) return
+    drag.current = { y: e.touches[0].clientY, t: Date.now(), dy: 0 }
+    if (ref.current) ref.current.style.transition = 'none'
+  }
+  const onMove = (e: RTouchEvent) => {
+    const d = drag.current
+    if (!d || !ref.current) return
+    d.dy = Math.max(0, e.touches[0].clientY - d.y)
+    ref.current.style.transform = `translateY(${d.dy}px)`
+  }
+  const onEnd = () => {
+    const d = drag.current
+    drag.current = null
+    const el = ref.current
+    if (!d || !el) return
+    const v = d.dy / Math.max(1, Date.now() - d.t)
+    el.style.transition = 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)'
+    if (d.dy > 120 || (d.dy > 40 && v > 0.6)) {
+      el.style.transform = 'translateY(100%)'
+      window.setTimeout(onClose, 220)
+    } else el.style.transform = ''
+  }
+  const dragProps = { onTouchStart: onStart, onTouchMove: onMove, onTouchEnd: onEnd, onTouchCancel: onEnd }
+
   return (
     <div className={`sheet-layer ${out ? 'out' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div ref={ref} tabIndex={-1} className="sheet" role="dialog" aria-modal="true" aria-label={title}>
-        <div className="sheet-grip" aria-hidden="true" />
-        <header className="sheet-head">
+        <div className="sheet-grip" aria-hidden="true" {...dragProps} />
+        <header className="sheet-head" {...dragProps}>
           <h2>{title}</h2>
           <button type="button" className="sheet-x" aria-label="Schließen" onClick={close}>
             <Icon name="x" size={18} />
@@ -117,18 +146,46 @@ function SubjectChips({ subs, value, onChange }: { subs: Subject[]; value: strin
   )
 }
 
-export function DeleteButton({ onDelete, label = 'Löschen' }: { onDelete: () => void; label?: string }) {
-  const [sure, setSure] = useState(false)
+/** Löschen ohne Rückfrage – stattdessen kurz „Rückgängig“ anbieten */
+export function DeleteButton({ onDelete, label = 'Löschen', done = 'Gelöscht' }: { onDelete: () => void; label?: string; done?: string }) {
   return (
-    <button type="button" className="btn btn-ghost nf-danger" onClick={() => (sure ? onDelete() : setSure(true))}>
-      {sure ? (
-        'Sicher?'
-      ) : (
-        <>
-          <Icon name="trash" size={16} /> {label}
-        </>
-      )}
+    <button
+      type="button"
+      className="btn btn-ghost nf-danger"
+      onClick={() => {
+        const snap = noten.snapshot()
+        onDelete()
+        toast(done, { undo: () => noten.restore(snap) })
+        window.setTimeout(() => void gcFiles(), 9000)
+      }}
+    >
+      <Icon name="trash" size={16} /> {label}
     </button>
+  )
+}
+
+/** Leerer Zustand: Symbol, kurzer Text und direkter nächster Schritt */
+export function Empty({ icon, title, text, action, compact }: { icon: string; title: string; text?: string; action?: { label: string; onClick?: () => void; href?: string }; compact?: boolean }) {
+  return (
+    <div className={`empty ${compact ? 'compact' : ''}`}>
+      <span className="empty-ico" aria-hidden="true">
+        <Icon name={icon} size={compact ? 18 : 22} />
+      </span>
+      <span className="empty-text">
+        <strong>{title}</strong>
+        {text && <span>{text}</span>}
+      </span>
+      {action &&
+        (action.href ? (
+          <a className="btn btn-ghost empty-btn" href={action.href}>
+            {action.label}
+          </a>
+        ) : (
+          <button type="button" className="btn btn-ghost empty-btn" onClick={action.onClick}>
+            {action.label}
+          </button>
+        ))}
+    </div>
   )
 }
 
@@ -170,7 +227,13 @@ export function GradeSheet({ initial, examId, onClose }: { initial: Grade; examI
     photos.finish(true)
     const { files: _old, ...rest } = g
     void _old
+    const snap = noten.snapshot()
     noten.saveGrade({ ...rest, subjectId: sub.id, title: g.title.trim(), note: g.note.trim(), ...(photos.files.length ? { files: photos.files } : {}) }, examId)
+    toast(isEdit ? 'Note geändert' : 'Note gespeichert', {
+      icon: 'check',
+      sub: preview?.after?.avg != null ? `Schnitt ${sub.name} jetzt ${avgText(preview.after.avg, period.system)}` : undefined,
+      undo: () => noten.restore(snap),
+    })
     onClose()
   }
 
@@ -182,9 +245,9 @@ export function GradeSheet({ initial, examId, onClose }: { initial: Grade; examI
         <>
           {isEdit && (
             <DeleteButton
+              done="Note gelöscht"
               onDelete={() => {
                 done.current = true
-                photos.dropAll()
                 noten.removeGrade(g.id)
                 onClose()
               }}
@@ -271,6 +334,7 @@ export function SubjectSheet({ initial, onClose, onDeleted }: { initial: Subject
         <>
           {isEdit && (
             <DeleteButton
+              done={`${s.name || 'Fach'} gelöscht`}
               onDelete={() => {
                 noten.removeSubject(s.id)
                 onDeleted?.()
@@ -284,6 +348,7 @@ export function SubjectSheet({ initial, onClose, onDeleted }: { initial: Subject
             disabled={!s.name.trim()}
             onClick={() => {
               noten.saveSubject({ ...s, name: s.name.trim(), teacher: s.teacher.trim() })
+              toast(isEdit ? 'Fach gespeichert' : `${s.name.trim()} angelegt`, { icon: 'check' })
               onClose()
             }}
           >
@@ -347,6 +412,7 @@ export function ExamSheet({ initial, onClose }: { initial: Exam; onClose: () => 
         <>
           {isEdit && (
             <DeleteButton
+              done="Termin gelöscht"
               onDelete={() => {
                 noten.removeExam(e.id)
                 onClose()
@@ -358,6 +424,7 @@ export function ExamSheet({ initial, onClose }: { initial: Exam; onClose: () => 
             className="btn btn-primary grow"
             onClick={() => {
               noten.saveExam({ ...e, subjectId: sub.id, title: e.title.trim() })
+              toast('Termin gespeichert', { icon: 'check', sub: `${sub.name} · ${e.kind} · ${parseDate(e.date).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })}` })
               onClose()
             }}
           >
@@ -520,6 +587,7 @@ export function PhaseGradeSheet({ phase, onClose }: { phase: PraktikumPhase; onC
           {phase.grade != null && (
             <DeleteButton
               label="Entfernen"
+              done="Phasennote entfernt"
               onDelete={() => {
                 noten.savePhase({ ...phase, grade: null })
                 onClose()

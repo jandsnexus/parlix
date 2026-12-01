@@ -5,8 +5,9 @@ import type { Exam, Subject, TTCourse, TTSlot, Timetable } from '../../lib/noten
 import { SUBJECT_PRESETS, TT_COLORS, TT_DAYS, TT_DAYS_SHORT, courseSubject, decodeTimetable, encodeTimetable, minutes, mondayOf, noten, useNoten, weekday } from '../../lib/noten'
 import { nhref } from '../../lib/router'
 import { todayStr, uid } from '../../lib/util'
-import { DeleteButton, Field, Sheet } from './Sheets'
+import { DeleteButton, Empty, Field, Sheet } from './Sheets'
 import { markSystemDialog } from '../../lib/sysdialog'
+import { toast } from '../../lib/toast'
 
 /* ================= Hilfen ================= */
 
@@ -134,7 +135,7 @@ export function TodayPlan() {
         </div>
 
         {rows.length === 0 ? (
-          <p className="tt-none">Kein Unterricht eingetragen.</p>
+          <Empty compact icon="sun" title="Freier Tag" text="An diesem Tag ist kein Unterricht eingetragen." />
         ) : (
           <ol className="tt-list">
             {rows.map(({ sl, i }, k) => {
@@ -272,7 +273,7 @@ export function Stundenplan({ id }: { id?: string }) {
           </button>
         </div>
         {tt.courses.length === 0 ? (
-          <p className="sch-empty">Noch keine Fächer – sie entstehen, wenn du die erste Stunde einträgst.</p>
+          <Empty compact icon="blocks" title="Noch keine Fächer im Plan" text="Sie entstehen, wenn du die erste Stunde einträgst." />
         ) : (
           <div className="tt-courses">
             {tt.courses.map((c) => {
@@ -487,6 +488,7 @@ function LessonSheet({ day, slot, onClose }: { day: number; slot: number; onClos
       id = c.id
     }
     noten.setLesson(day, slot, id, room.trim())
+    toast('Stunde gespeichert', { icon: 'check', sub: `${TT_DAYS[day]} · ${sl.start}–${sl.end}` })
     onClose()
   }
 
@@ -499,6 +501,7 @@ function LessonSheet({ day, slot, onClose }: { day: number; slot: number; onClos
           {cur && (
             <DeleteButton
               label="Entfernen"
+              done="Stunde entfernt"
               onDelete={() => {
                 noten.clearLesson(day, slot)
                 onClose()
@@ -546,6 +549,7 @@ function CourseSheet({ initial, onClose }: { initial: TTCourse; onClose: () => v
         <>
           {isEdit && (
             <DeleteButton
+              done={`${c.name || c.short || 'Fach'} aus dem Plan gelöscht`}
               onDelete={() => {
                 noten.removeCourse(c.id)
                 onClose()

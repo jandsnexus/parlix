@@ -28,6 +28,7 @@ import { nhref } from '../../lib/router'
 import { todayStr, uid } from '../../lib/util'
 import type { Open } from './Noten'
 import { Sheets } from './Noten'
+import { Empty } from './Sheets'
 
 const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
 
@@ -439,7 +440,7 @@ function PhasePage({ p, ph }: { p: Praktikum; ph: PraktikumPhase }) {
         </div>
         <input ref={fotoIn} type="file" hidden accept="image/*" multiple onChange={(e) => (void add(e.target.files, 'foto'), (e.target.value = ''))} />
         {fotos.length === 0 ? (
-          <p className="sch-empty">Fotos vom Arbeitsplatz, von Projekten oder Angeboten.</p>
+          <Empty compact icon="image" title="Noch keine Fotos" text="Arbeitsplatz, Projekte, Angebote …" action={{ label: 'Fotos', onClick: () => fotoIn.current?.click() }} />
         ) : (
           <div className="sch-photos">
             {fotos.map((f) => (
@@ -461,7 +462,7 @@ function PhasePage({ p, ph }: { p: Praktikum; ph: PraktikumPhase }) {
         </div>
         <input ref={dateiIn} type="file" hidden multiple onChange={(e) => (void add(e.target.files, 'datei'), (e.target.value = ''))} />
         {dateien.length === 0 ? (
-          <p className="sch-empty">Beurteilungsbogen, Anwesenheitsliste, Arbeitsblätter …</p>
+          <Empty compact icon="upload" title="Noch keine Dateien" text="Beurteilungsbogen, Anwesenheitsliste, Arbeitsblätter …" action={{ label: 'Datei', onClick: () => dateiIn.current?.click() }} />
         ) : (
           <div className="sch-files">
             {dateien.map((f) => (

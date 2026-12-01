@@ -18,6 +18,7 @@ import {
   newGrade,
   noten,
   overallTrend,
+  periodProgress,
   subjectTimeline,
   comma,
   praktikumDays,
@@ -29,7 +30,7 @@ import {
 } from '../../lib/noten'
 import { nhref } from '../../lib/router'
 import { todayStr } from '../../lib/util'
-import { EntrySheet, ExamSheet, GradeSheet, PhaseGradeSheet, PhaseSheet, Seg, SubjectSheet, newExam } from './Sheets'
+import { Empty, EntrySheet, ExamSheet, GradeSheet, PhaseGradeSheet, PhaseSheet, Seg, SubjectSheet, newExam } from './Sheets'
 import { Kalender } from './Kalender'
 import { Stundenplan, TodayPlan } from './Stundenplan'
 import { PraktikumPage } from './Praktikum'
@@ -155,6 +156,27 @@ export function GradeRow({ g, sub, system, t, onOpen, showSubject }: { g: Grade;
 
 /* ---------------- Übersicht ---------------- */
 
+/** dünner Fortschrittsbalken: Woche x von y im Halbjahr */
+function TermBar() {
+  const st = useNoten()
+  const p = st.periods.find((x) => x.id === st.activePeriod)!
+  const pr = periodProgress(p)
+  const text =
+    pr.state === 'before'
+      ? `Beginnt am ${dateText(pr.start, { day: 'numeric', month: 'long' })}`
+      : pr.state === 'after'
+        ? 'Halbjahr abgeschlossen'
+        : `Woche ${pr.week} von ${pr.total} · noch ${pr.left} ${pr.left === 1 ? 'Woche' : 'Wochen'}`
+  return (
+    <a className="sch-term" href={nhref('einstellungen')} title="Zeitraum unter Mehr → Halbjahre anpassen">
+      <span className="sch-term-bar">
+        <i style={{ width: `${Math.round(pr.pct * 100)}%` }} />
+      </span>
+      <span className="sch-term-text">{text}</span>
+    </a>
+  )
+}
+
 /** heutiges Datum als Text – aktualisiert sich nach Mitternacht von selbst */
 function useToday() {
   const fmt = () => new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -196,6 +218,7 @@ function Overview() {
           <p className="sch-eyebrow">{school || 'Schule'}</p>
           <p className="sch-date">{today}</p>
           <p className="sch-period">{pc.period.name}</p>
+          <TermBar />
           {pc.overall != null ? (
             <div className="sch-avg">
               <span className="sch-avg-num" style={{ color: tone(pc.overall, sys) }}>
@@ -547,7 +570,7 @@ function Fach({ id }: { id: string }) {
           <span className="sch-hint">{grades.length}</span>
         </div>
         {grades.length === 0 ? (
-          <p className="sch-empty">Noch keine Noten in {sub.name}.</p>
+          <Empty icon="grade" title="Noch keine Noten" text={`Trag die erste Note in ${sub.name} ein – der Schnitt rechnet sich dann von selbst.`} action={{ label: 'Note eintragen', onClick: () => setOpen({ kind: 'grade', grade: newGrade(sub) }) }} />
         ) : (
           <div className="sch-list">
             {[...grades].reverse().map((g) => (
