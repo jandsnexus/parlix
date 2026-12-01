@@ -7116,3 +7116,314 @@ a.sch-avg {
 .ut-changes li {
   min-width: 0;
 }
+
+/* WebUntis-Karte kompakt */
+.ut-items {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ut-items > li {
+  min-width: 0;
+}
+.ut-change {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+}
+.ut-change.cancelled .ut-tag {
+  background: rgba(239, 68, 68, 0.2);
+  color: #ffd2d2;
+}
+.ut-items .ut-news button {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ut-items .ut-news svg {
+  flex: none;
+  margin-top: 2px;
+  color: #f6a9c4;
+}
+.ut-items .ut-news button > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.ut-items .ut-news strong {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.ut-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  align-self: center;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(246, 169, 196, 0.12);
+  color: #f6c9d8;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ut-more svg {
+  transform: rotate(90deg);
+  transition: transform 0.2s;
+}
+.ut-more svg.up {
+  transform: rotate(-90deg);
+}
+
+/* ================= Stundenplan: Ansehen statt Bearbeiten ================= */
+button.tt-lesson {
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tt-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 550;
+  cursor: pointer;
+}
+.tt-edit.on {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--ink);
+}
+.tt-grid.editing {
+  outline: 1.5px dashed rgba(216, 196, 160, 0.4);
+  outline-offset: 4px;
+}
+.tt-grid:not(.editing) .tt-cell.empty {
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.035);
+}
+.tt-hint.edit {
+  color: #e7d3a8;
+}
+
+/* Stunden-Detail */
+.ld {
+  --cc: var(--accent);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ld-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.ld-short {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-width: 54px;
+  height: 54px;
+  padding: 0 8px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--cc) 22%, transparent);
+  border: 1px solid color-mix(in srgb, var(--cc) 45%, transparent);
+  color: var(--cc);
+  font-weight: 700;
+  font-size: 1rem;
+}
+.ld-head h3 {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.ld-head h3.cut {
+  color: #ffb4b4;
+  text-decoration: line-through;
+  text-decoration-color: #ef4444;
+  text-decoration-thickness: 2px;
+}
+.ld-head p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.ld-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 650;
+  background: rgba(63, 178, 127, 0.16);
+  color: #9be6c3;
+}
+.ld-status.cut {
+  background: rgba(239, 68, 68, 0.18);
+  color: #ffc4c4;
+}
+.ld-status.chg {
+  background: rgba(245, 158, 11, 0.18);
+  color: #ffe0a8;
+}
+.ld.cut .ld-short {
+  background: rgba(239, 68, 68, 0.15);
+  border-color: rgba(239, 68, 68, 0.5);
+  color: #ff9b9b;
+  text-decoration: line-through;
+}
+.ld-rows {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.ld-rows > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.ld-rows dt {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+.ld-rows dd {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-weight: 550;
+  text-align: right;
+}
+.ld-rows .chg {
+  background: rgba(245, 158, 11, 0.08);
+}
+.ld-rows .chg s {
+  color: var(--muted);
+  font-weight: 400;
+}
+.ld-rows .chg b {
+  color: #ffd38a;
+}
+.ld-rows .note dd {
+  font-weight: 400;
+  color: #e9e2d6;
+}
+.ld-periods {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ld-periods li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 0.86rem;
+}
+.ld-periods li span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.ld-periods li em {
+  font-style: normal;
+  color: var(--muted);
+}
+.ld-periods li.cut strong {
+  text-decoration: line-through;
+  text-decoration-color: #ef4444;
+  color: #ffb4b4;
+}
+.ld-periods li.cut em {
+  color: #ff9b9b;
+}
+.ld-periods li.chg em {
+  color: #ffd38a;
+}
+.ld-exam {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(214, 124, 98, 0.45);
+  background: rgba(214, 124, 98, 0.1);
+  color: #f4c3b4;
+}
+.ld-exam > span {
+  display: flex;
+  flex-direction: column;
+}
+.ld-exam span span {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+.ld-src {
+  margin: -6px 0 0;
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+.ld-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.tt-flag {
+  white-space: normal;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.tt-cell .tt-flag {
+  white-space: normal;
+  text-overflow: clip;
+  font-size: 0.68rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.tt-cell .tt-flag.cut {
+  color: #ffd2d2;
+}
+.tt-cell .tt-flag.chg {
+  color: #ffe2b0;
+}

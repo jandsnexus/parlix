@@ -215,10 +215,12 @@ export function UntisTab() {
   )
 }
 
-/** Übersicht: Ausfälle/Änderungen der nächsten Tage + Durchsagen aus WebUntis */
+/** Übersicht: Durchsagen + Ausfälle/Änderungen aus WebUntis – kompakt, Rest per „Weitere“ */
+const SHOW = 3
 export function UntisToday() {
   const u = useUntis()
   const [openNews, setOpenNews] = useState<string | null>(null)
+  const [all, setAll] = useState(false)
   if (!u.account || !u.data) return null
   const today = new Date()
   const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -227,6 +229,12 @@ export function UntisToday() {
   const news = u.data.news
   if (!ch.length && !news.length) return null
   const dayLabel = (d: string) => (d === iso(today) ? 'Heute' : d === iso(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1)) ? 'Morgen' : dateText(d, { weekday: 'long' }))
+
+  // Änderungen zuerst (betreffen dich direkt), dann die Durchsagen
+  const items = [...ch.map((c) => ({ kind: 'change' as const, key: `${c.date}${c.start}${c.subject}`, c })), ...news.map((n) => ({ kind: 'news' as const, key: `n${n.id}`, n }))]
+  const shown = all ? items : items.slice(0, SHOW)
+  const rest = items.length - shown.length
+
   return (
     <section className="ut">
       <header className="ut-head">
@@ -234,39 +242,40 @@ export function UntisToday() {
         <strong>WebUntis</strong>
         <span>{u.syncing ? 'aktualisiert …' : `aktualisiert ${ago(u.data.fetched)}`}</span>
       </header>
-      {news.length > 0 && (
-        <ul className="ut-news">
-          {news.map((n) => (
-            <li key={n.id}>
-              <button type="button" aria-expanded={openNews === n.id} onClick={() => setOpenNews(openNews === n.id ? null : n.id)}>
-                <Icon name="speaker" size={16} />
-                <span>
-                  <strong>{n.subject || 'Durchsage'}</strong>
-                  {openNews !== n.id && n.text && <span className="ut-preview">{n.text}</span>}
-                </span>
-              </button>
-              {openNews === n.id && n.text && <p className="ut-text">{n.text}</p>}
-            </li>
-          ))}
-        </ul>
-      )}
-      {ch.length > 0 && (
-        <ul className="ut-changes">
-          {ch.slice(0, 5).map((c) => (
-            <li key={`${c.date}${c.start}${c.subject}`} className={c.kind}>
-              <span className="ut-tag">{c.kind === 'cancelled' ? 'Entfall' : 'Änderung'}</span>
+      <ul className="ut-items">
+        {shown.map((it) =>
+          it.kind === 'change' ? (
+            <li key={it.key} className={`ut-change ${it.c.kind}`}>
+              <span className="ut-tag">{it.c.kind === 'cancelled' ? 'Entfall' : 'Änderung'}</span>
               <span className="ut-what">
                 <strong>
-                  {dayLabel(c.date)} · {c.subject}
+                  {dayLabel(it.c.date)} · {it.c.subject}
                 </strong>
                 <span>
-                  {c.start}–{c.end}
-                  {c.text && c.text !== 'Entfällt' ? ` · ${c.text}` : ''}
+                  {it.c.start}–{it.c.end}
+                  {it.c.text && it.c.text !== 'Entfällt' ? ` · ${it.c.text}` : ''}
                 </span>
               </span>
             </li>
-          ))}
-        </ul>
+          ) : (
+            <li key={it.key} className="ut-news">
+              <button type="button" aria-expanded={openNews === it.n.id} onClick={() => setOpenNews(openNews === it.n.id ? null : it.n.id)}>
+                <Icon name="speaker" size={16} />
+                <span>
+                  <strong>{it.n.subject || 'Durchsage'}</strong>
+                  {openNews !== it.n.id && it.n.text && <span className="ut-preview">{it.n.text}</span>}
+                </span>
+              </button>
+              {openNews === it.n.id && it.n.text && <p className="ut-text">{it.n.text}</p>}
+            </li>
+          ),
+        )}
+      </ul>
+      {(rest > 0 || all) && items.length > SHOW && (
+        <button type="button" className="ut-more" onClick={() => setAll(!all)}>
+          {all ? 'Weniger anzeigen' : `Weitere ${rest} anzeigen`}
+          <Icon name="next" size={14} className={all ? 'up' : ''} />
+        </button>
       )}
     </section>
   )

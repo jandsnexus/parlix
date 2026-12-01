@@ -112,6 +112,7 @@ export function TodayPlan() {
   const nm = minOf(now)
 
   const at = (day: number, slot: number) => cellAt(tt, untis, monday, day, slot)
+  const [detail, setDetail] = useState<number | null>(null)
 
   if (!tt.lessons.length && !hasUntis)
     return (
@@ -184,6 +185,7 @@ export function TodayPlan() {
           </ol>
         )}
       </div>
+      {detail != null && <LessonDetail monday={monday} day={sel} slot={detail} onClose={() => setDetail(null)} onEdit={() => (window.location.hash = nhref('stundenplan'))} />}
     </section>
   )
 
@@ -212,7 +214,7 @@ export function TodayPlan() {
                     <b>{sl.start}</b>
                     <span>{sl.end}</span>
                   </span>
-                  <a className="tt-lesson" style={cc(x.c.color)} href={sub ? nhref('fach', sub.id) : nhref('stundenplan')}>
+                  <button type="button" className="tt-lesson" style={cc(x.c.color)} onClick={() => setDetail(i)}>
                     <span className="tt-main">
                       <strong>{x.c.name || x.c.short}</strong>
                       <span>{state && state !== 'normal' ? x.info!.note : [x.c.teacher, x.room].filter(Boolean).join(' · ')}</span>
@@ -231,7 +233,7 @@ export function TodayPlan() {
                       <span className="tt-short">{x.c.short}</span>
                     )}
                     {live && <span className="tt-progress" style={{ width: `${((nm - s) / (e - s)) * 100}%` }} />}
-                  </a>
+                  </button>
                 </li>
               )
   }
@@ -257,7 +259,7 @@ function Pause({ from, to, min, live, past, left }: { from: string; to: string; 
 
 /* ================= Wochenansicht ================= */
 
-type Sheets = { kind: 'lesson'; day: number; slot: number } | { kind: 'course'; course: TTCourse } | { kind: 'slots' } | { kind: 'share' } | null
+type Sheets = { kind: 'lesson'; day: number; slot: number } | { kind: 'detail'; day: number; slot: number } | { kind: 'course'; course: TTCourse } | { kind: 'slots' } | { kind: 'share' } | null
 
 export function Stundenplan({ id }: { id?: string }) {
   const st = useNoten()
@@ -266,6 +268,9 @@ export function Stundenplan({ id }: { id?: string }) {
   const [week, setWeek] = useState(0)
   const [open, setOpen] = useState<Sheets>(null)
   const untisOn = !!useUntis().data?.periods.length
+  // Ansehen ist Standard – Bearbeiten nur auf Wunsch (oder solange noch gar nichts drin ist)
+  const [editPick, setEdit] = useState<boolean | null>(null)
+  const edit = editPick ?? (!tt.lessons.length && !untisOn)
   const subs = st.subjects.filter((s) => s.periodId === st.activePeriod)
 
   const incoming = id?.startsWith('i.') ? decodeTimetable(id.slice(2)) : null
@@ -285,6 +290,9 @@ export function Stundenplan({ id }: { id?: string }) {
           </p>
         </div>
         <div className="tt-nav">
+          <button type="button" className={`tt-edit ${edit ? 'on' : ''}`} aria-pressed={edit} onClick={() => setEdit(!edit)}>
+            <Icon name={edit ? 'check' : 'edit'} size={15} /> {edit ? 'Fertig' : 'Bearbeiten'}
+          </button>
           <button type="button" className="icon-btn" aria-label="Woche zurück" onClick={() => setWeek(week - 1)}>
             <Icon name="back" size={18} />
           </button>
@@ -297,7 +305,8 @@ export function Stundenplan({ id }: { id?: string }) {
         </div>
       </header>
 
-      <WeekGrid tt={tt} subs={subs} exams={st.exams} monday={monday} now={now} onCell={(day, slot) => setOpen({ kind: 'lesson', day, slot })} />
+      <WeekGrid tt={tt} subs={subs} exams={st.exams} monday={monday} now={now} edit={edit} onCell={(day, slot) => setOpen({ kind: edit ? 'lesson' : 'detail', day, slot })} />
+      {edit && <p className="tt-hint edit">Bearbeiten: Tippe auf ein Feld, um eine Stunde einzutragen oder zu ändern.</p>}
       {untisOn ? (
         <p className="tt-hint untis">
           <i /> Live aus WebUntis – Ausfälle und Änderungen sind markiert.
@@ -345,6 +354,7 @@ export function Stundenplan({ id }: { id?: string }) {
       </div>
 
       {open?.kind === 'lesson' && <LessonSheet day={open.day} slot={open.slot} onClose={() => setOpen(null)} />}
+      {open?.kind === 'detail' && <LessonDetail monday={monday} day={open.day} slot={open.slot} onClose={() => setOpen(null)} onEdit={() => setOpen({ kind: 'lesson', day: open.day, slot: open.slot })} />}
       {open?.kind === 'course' && <CourseSheet initial={open.course} onClose={() => setOpen(null)} />}
       {open?.kind === 'slots' && <SlotsSheet onClose={() => setOpen(null)} />}
       {open?.kind === 'share' && <ShareSheet onClose={() => setOpen(null)} />}
@@ -352,13 +362,13 @@ export function Stundenplan({ id }: { id?: string }) {
   )
 }
 
-function WeekGrid({ tt, subs, exams, monday, now, onCell }: { tt: Timetable; subs: Subject[]; exams: Exam[]; monday: Date; now: Date; onCell?: (day: number, slot: number) => void }) {
+function WeekGrid({ tt, subs, exams, monday, now, edit = false, onCell }: { tt: Timetable; subs: Subject[]; exams: Exam[]; monday: Date; now: Date; edit?: boolean; onCell?: (day: number, slot: number) => void }) {
   const untis = useUntis().data
   const todayIso = todayStr(now)
   const nm = minOf(now)
   return (
     <div
-      className="tt-grid"
+      className={`tt-grid ${edit ? 'editing' : ''}`}
       style={{
         gridTemplateRows: ['auto', ...tt.slots.flatMap((_, i) => (gapAfter(tt.slots, i) > 0 ? ['minmax(84px, auto)', 'auto'] : ['minmax(84px, auto)']))].join(' '),
       }}
@@ -386,7 +396,7 @@ function WeekGrid({ tt, subs, exams, monday, now, onCell }: { tt: Timetable; sub
             const mark = state === 'cancelled' ? 'cut' : state === 'changed' ? 'chg' : ''
             const live = iso === todayIso && nm >= minutes(sl.start) && nm < minutes(sl.end)
             if (!x)
-              return onCell ? (
+              return onCell && edit ? (
                 <button key={d} type="button" className="tt-cell empty" aria-label={`${TT_DAYS[d]}, ${sl.start} – Stunde eintragen`} onClick={() => onCell(d, si)}>
                   <Icon name="plus" size={16} />
                 </button>
@@ -790,5 +800,133 @@ function ImportView({ t }: { t: Timetable | null }) {
         </a>
       </div>
     </div>
+  )
+}
+
+/* ================= Stunde ansehen (nicht bearbeiten) ================= */
+
+function LessonDetail({ monday, day, slot, onClose, onEdit }: { monday: Date; day: number; slot: number; onClose: () => void; onEdit: () => void }) {
+  const st = useNoten()
+  const untis = useUntis().data
+  const tt = st.timetable
+  const subs = st.subjects.filter((s) => s.periodId === st.activePeriod)
+  const x = cellAt(tt, untis, monday, day, slot)
+  const sl = tt.slots[slot]
+  const date = addDays(monday, day)
+  const iso = todayStr(date)
+  if (!x || !sl) return null
+  const sub = courseSubject(x.c, subs)
+  const ex = examsOn(st.exams, iso, sub)
+  const info = x.info
+  const ps = info?.periods ?? []
+  const cancelled = info?.state === 'cancelled'
+  const live = ps.filter((p) => p.code !== 'cancelled')
+  const roomFrom = ps.find((p) => p.roomOrig)?.roomOrig
+  const roomTo = ps.find((p) => p.roomOrig)?.room
+  const teacherFrom = ps.find((p) => p.teacherOrig)?.teacherOrig
+  const teacherTo = ps.find((p) => p.teacherOrig)?.teacher
+  const notes = [...new Set(ps.map((p) => p.text).filter(Boolean))]
+  const partly = !cancelled && ps.some((p) => p.code === 'cancelled')
+  const status = cancelled ? 'Entfall' : partly ? 'Teilweise Entfall' : roomFrom ? 'Raumwechsel' : teacherFrom ? 'Vertretung' : info?.state === 'changed' ? 'Änderung' : info ? 'Findet statt' : 'Laut deinem Plan'
+  const tone = cancelled || partly ? 'cut' : info?.state === 'changed' ? 'chg' : 'ok'
+  const teacher = live[0]?.teacher || x.c.teacher
+  const room = live[0]?.room || x.room
+
+  return (
+    <Sheet title={TT_DAYS[day]} onClose={onClose}>
+      <div className={`ld ${tone}`} style={cc(x.c.color)}>
+        <div className="ld-head">
+          <span className="ld-short">{x.c.short || '?'}</span>
+          <div>
+            <h3 className={cancelled ? 'cut' : ''}>{x.c.name || x.c.short}</h3>
+            <p>
+              {fmt(date, { weekday: 'long', day: 'numeric', month: 'long' })} · {sl.start} – {sl.end}
+            </p>
+          </div>
+        </div>
+        <span className={`ld-status ${tone}`}>
+          {tone === 'cut' ? <Icon name="x" size={14} /> : tone === 'chg' ? <Icon name="refresh" size={14} /> : <Icon name="check" size={14} />}
+          {status}
+        </span>
+
+        <dl className="ld-rows">
+          {roomFrom ? (
+            <div className="chg">
+              <dt>Raum</dt>
+              <dd>
+                <s>{roomFrom}</s> <Icon name="next" size={13} /> <b>{roomTo}</b>
+              </dd>
+            </div>
+          ) : (
+            room && !cancelled && (
+              <div>
+                <dt>Raum</dt>
+                <dd>{room}</dd>
+              </div>
+            )
+          )}
+          {teacherFrom ? (
+            <div className="chg">
+              <dt>Lehrkraft</dt>
+              <dd>
+                <s>{teacherFrom}</s> <Icon name="next" size={13} /> <b>{teacherTo}</b>
+              </dd>
+            </div>
+          ) : (
+            teacher && (
+              <div>
+                <dt>Lehrkraft</dt>
+                <dd>{teacher}</dd>
+              </div>
+            )
+          )}
+          {notes.map((n) => (
+            <div key={n} className="note">
+              <dt>Info</dt>
+              <dd>{n}</dd>
+            </div>
+          ))}
+        </dl>
+
+        {ps.length > 1 && new Set(ps.map((p) => `${p.code}|${p.room}|${p.teacher}|${p.subject}`)).size > 1 && (
+          <ol className="ld-periods">
+            {ps.map((p) => (
+              <li key={p.id} className={p.code === 'cancelled' ? 'cut' : p.code === 'irregular' || p.roomOrig || p.teacherOrig ? 'chg' : ''}>
+                <span>
+                  {p.start} – {p.end}
+                </span>
+                <strong>{p.subjectLong || p.subject}</strong>
+                <em>{p.code === 'cancelled' ? 'Entfall' : p.roomOrig ? `Raum ${p.room}` : p.teacherOrig ? `Vertr. ${p.teacher}` : p.code === 'irregular' ? 'Geändert' : p.room}</em>
+              </li>
+            ))}
+          </ol>
+        )}
+
+        {ex.length > 0 && (
+          <div className="ld-exam">
+            <Icon name="calendar" size={16} />
+            <span>
+              <strong>{ex[0].kind}</strong>
+              {ex[0].title && <span>{ex[0].title}</span>}
+            </span>
+          </div>
+        )}
+
+        {info && <p className="ld-src">Aus WebUntis</p>}
+
+        <div className="ld-actions">
+          {sub && (
+            <a className="btn btn-primary" href={nhref('fach', sub.id)} onClick={onClose}>
+              Noten in {sub.name}
+            </a>
+          )}
+          {!x.fromUntis && (
+            <button type="button" className="btn btn-ghost" onClick={onEdit}>
+              <Icon name="edit" size={15} /> Bearbeiten
+            </button>
+          )}
+        </div>
+      </div>
+    </Sheet>
   )
 }
