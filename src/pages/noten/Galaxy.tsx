@@ -86,8 +86,8 @@ function useGalaxyData() {
 
 /* ================= Zeichenfläche ================= */
 
-function GalaxyCanvas({ stars, items, interactive, focus, onStar, onItem }: { stars: GStar[]; items: GItem[]; interactive: boolean; focus?: string | null; onStar?: (k: string | null) => void; onItem?: (id: string) => void }) {
-  const ref = useRef<HTMLCanvasElement>(null)
+function GalaxyCanvas({ stars, items, interactive, focus, paused, onStar, onItem }: { stars: GStar[]; items: GItem[]; interactive: boolean; focus?: string | null; paused?: boolean; onStar?: (k: string | null) => void; onItem?: (id: string) => void }) {
+  const ref = useRef<HTMLDivElement>(null)
   const g = useRef<Galaxy | null>(null)
   const cbs = useRef({ onStar, onItem })
   useEffect(() => {
@@ -106,7 +106,10 @@ function GalaxyCanvas({ stars, items, interactive, focus, onStar, onItem }: { st
   useEffect(() => {
     g.current?.focus(focus ?? null)
   }, [focus])
-  return <canvas ref={ref} className="gx-canvas" />
+  useEffect(() => {
+    g.current?.setPaused(!!paused)
+  }, [paused])
+  return <div ref={ref} className="gx-host" />
 }
 
 /* ================= Seite ================= */
@@ -134,7 +137,7 @@ export function Bibliothek() {
       </header>
 
       <button type="button" className="gx-widget" onClick={() => setFull(true)} aria-label="Galaxy öffnen">
-        <GalaxyCanvas stars={stars} items={gItems} interactive={false} />
+        <GalaxyCanvas stars={stars} items={gItems} interactive={false} paused={full} />
         <span className="gx-widget-info">
           <b>{items.length}</b> {items.length === 1 ? 'Eintrag' : 'Einträge'} · <b>{stars.length}</b> Sterne
         </span>
