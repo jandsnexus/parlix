@@ -10,7 +10,6 @@ import { SchoolIntro } from './components/SchoolIntro'
 import { Toaster } from './components/Toaster'
 import { gcFiles } from './lib/noten'
 import { isUnlocked, setUnlocked } from './lib/lock'
-import { clearSystemDialog, lastSystemDialog, markSystemDialog } from './lib/sysdialog'
 
 // Sprachbereich und Zugangscode erst bei Bedarf laden
 const loadLang = () => import('./LangArea')
@@ -66,6 +65,7 @@ function Shell({ unlocked }: { unlocked: boolean }) {
 
 /** Nach so langer Zeit im Hintergrund (z. B. App gewechselt) werden die Sprachen wieder gesperrt */
 const RELOCK_AFTER_MS = 60_000
+const INTRO_KEY = 'parlix:intro-shown'
 
 // Parlix startet immer im Schulbereich. Die Sprachen sind versteckt und brauchen den Code.
 {
@@ -82,49 +82,20 @@ export default function App() {
   const [booted, setBooted] = useState(false)
   const needGate = route.area === 'lang' && !unlocked
   // Auftakt im Schulbereich: beim Öffnen und nach der Rückkehr in die App
-  const [intro, setIntro] = useState<number | null>(() =>
-    route.area === 'noten' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 1 : null,
-  )
-  useEffect(() => {
-    let hiddenAt = 0
-    // Foto-/Dateiauswahl, Drucken oder Teilen schicken die Seite kurz in den
-    // Hintergrund – danach darf kein Auftakt kommen (sonst wäre man raus)
-    const onPick = (e: Event) => {
-      const t = e.target as HTMLElement | null
-      if (t instanceof HTMLInputElement && t.type === 'file') markSystemDialog()
+  // Der Auftakt läuft nur einmal beim Starten der App – nicht nach dem Zurückkehren
+  // aus dem Hintergrund. Auch wenn iOS die Seite neu lädt, kommt er in derselben
+  // Sitzung (2 Std.) nicht noch einmal.
+  const [intro, setIntro] = useState<number | null>(() => {
+    if (route.area !== 'noten' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return null
+    try {
+      const last = Number(sessionStorage.getItem(INTRO_KEY) || 0)
+      if (Date.now() - last < 2 * 60 * 60_000) return null
+      sessionStorage.setItem(INTRO_KEY, String(Date.now()))
+    } catch {
+      /* kein Speicher – dann eben zeigen */
     }
-    document.addEventListener('click', onPick, true)
-    const replay = () => {
-      if (Date.now() - lastSystemDialog() < 3 * 60_000) {
-        clearSystemDialog()
-        return
-      }
-      if (!window.location.hash.startsWith('#/noten')) return
-      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-      if (document.querySelector('.sheet-layer, .sch-viewer, .rd')) return
-      // zurück in der App: zur Übersicht, dann der Auftakt
-      if (window.location.hash !== '#/noten') window.location.hash = '#/noten'
-      window.scrollTo(0, 0)
-      setIntro((k) => (k ?? 0) + 1)
-    }
-    const onVis = () => {
-      if (document.hidden) hiddenAt = Date.now()
-      else if (hiddenAt) {
-        // Homescreen-App: schon nach kurzer Zeit; im Browser-Tab (Laptop) erst nach längerer Pause
-        const standalone = window.matchMedia?.('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
-        if (Date.now() - hiddenAt > (standalone ? 2500 : 10 * 60_000)) replay()
-      }
-    }
-    const onShow = (e: PageTransitionEvent) => e.persisted && replay()
-    document.addEventListener('visibilitychange', onVis)
-    window.addEventListener('pageshow', onShow)
-    return () => {
-      document.removeEventListener('click', onPick, true)
-      document.removeEventListener('visibilitychange', onVis)
-      window.removeEventListener('pageshow', onShow)
-    }
-  }, [])
-
+    return 1
+  })
   useEffect(() => {
     // erster Aufruf direkt auf eine Sprachseite: voller Ladebildschirm, danach kurzer
     const t = window.setTimeout(() => setBooted(true), 50)
