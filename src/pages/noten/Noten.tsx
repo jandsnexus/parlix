@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Icon } from '../../components/Icon'
 import { Sphere } from '../../components/Sphere'
-import { openModes } from '../../components/ModeMenu'
 import type { Exam, Grade, PraktikumEntry, PraktikumPhase, Subject, System } from '../../lib/noten'
 import {
   SUBJECT_COLORS,
@@ -298,9 +297,9 @@ function Overview() {
             </div>
           )}
         </div>
-        <button type="button" className="nf-hero-orb" aria-label="Bereich wählen" onClick={(e) => openModes(e.currentTarget)}>
-          <Sphere detail="grades" label="Parlix Schule" />
-        </button>
+        <div className="nf-hero-orb" aria-hidden="true">
+          <Sphere detail="grades" label="" />
+        </div>
       </section>
 
       {storage.notice && (

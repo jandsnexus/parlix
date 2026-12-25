@@ -33,7 +33,6 @@ import {
 } from '../../lib/noten'
 import { nhref } from '../../lib/router'
 import { todayStr } from '../../lib/util'
-import { isUnlocked } from '../../lib/lock'
 import { Empty, GradePicker, Seg } from './Sheets'
 import { DatenSection } from './Backup'
 import { SchoolInfo } from './SchoolInfo'
@@ -839,12 +838,6 @@ export function Mehr({ focus }: { focus?: string } = {}) {
       </section>
 
       <DatenSection />
-
-      {isUnlocked() && (
-        <button type="button" className="btn btn-ghost sch-lock" onClick={() => window.dispatchEvent(new Event('parlix:lock'))}>
-          <Icon name="lock" size={16} /> Sprachen sperren
-        </button>
-      )}
         </>
       )}
     </div>

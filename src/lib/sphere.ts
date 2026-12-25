@@ -1,4 +1,3 @@
-import { fontFor } from './scripts'
 /*
  * Parlix-Kugel: ein 3D-Netzwerk aus Knoten und Verbindungen, gerendert auf Canvas.
  * – Oberfläche (Fibonacci-Gitter) + inneres „neuronales“ Netz
@@ -20,22 +19,11 @@ export interface Detail {
   line?: number
   /** Multiplikator für Knotengröße */
   node?: number
-  /** Knoten als Schriftzeichen (Arabisch, Französisch, Latein) */
+  /** Knoten als Schriftzeichen */
   letters?: boolean
   /** eigener Zeichenvorrat statt Arabisch/Französisch */
   glyphs?: string[]
-  /** Wörter für die Knotenpunkte (Hubs) */
-  words?: string[]
 }
-
-/* Zeichenvorrat: Arabisch (mit Vokalzeichen), Darija-Sonderzeichen, Französisch, Latein */
-const AR = 'ا ب ت ث ج ح خ د ذ ر ز س ش ص ض ط ظ ع غ ف ق ك ل م ن ه و ي ء ة ى'.split(' ')
-const AR_VOC = 'بَ تِ كُ مّ سْ لَا عِ حُ نَّ فَ قِ رُ شَ ضّ ظِ غُ يَ وْ هِ دُ'.split(' ')
-const DARIJA = 'ڭ گ ڤ پ ڭ گ ڤ'.split(' ')
-const FR = 'é è ê à â ç ô û ù ë ï œ É À Ç'.split(' ')
-const LA = 'a b c d e f g h i j k l m n o p q r s t u v w x y z'.split(' ')
-/* Wörter an den Knotenpunkten (Hubs) */
-const WORDS = 'سلام مرحبا كتاب لغة حرف كلمة نور علم واخا بزاف زوين دابا مزيان كيداير صافي parler mot langue merci salut'.split(' ')
 
 export interface Graph {
   n: number
@@ -254,18 +242,10 @@ export class SphereRenderer {
     this.sx = new Float32Array(graph.n)
     this.sy = new Float32Array(graph.n)
     this.sd = new Float32Array(graph.n)
-    if (detail.letters) {
+    const glyphs = detail.glyphs
+    if (detail.letters && glyphs) {
       const r = mulberry32(7)
-      this.glyphOf = Array.from({ length: graph.n }, (_, i) => {
-        if (detail.glyphs) {
-          if (detail.words && graph.hub[i] && !graph.inner[i] && r() < 0.7) return detail.words[Math.floor(r() * detail.words.length)]
-          return detail.glyphs[Math.floor(r() * detail.glyphs.length)]
-        }
-        if (graph.hub[i] && !graph.inner[i] && r() < 0.75) return WORDS[Math.floor(r() * WORDS.length)]
-        const x = r()
-        const set = x < 0.5 ? AR : x < 0.7 ? AR_VOC : x < 0.82 ? DARIJA : x < 0.92 ? FR : LA
-        return set[Math.floor(r() * set.length)]
-      })
+      this.glyphOf = Array.from({ length: graph.n }, () => glyphs[Math.floor(r() * glyphs.length)])
       // Sternenstaub um die Kugel
       const n = Math.round(graph.n / 6)
       this.dust = Array.from({ length: n }, () => {
@@ -337,10 +317,7 @@ export class SphereRenderer {
     const S = 64
     const word = [...ch].length > 2
     const c = document.createElement('canvas')
-    const ar = /[\u0600-\u06FF]/.test(ch)
-    const cjk = /[\u3040-\u30FF\u4E00-\u9FFF]/.test(ch)
-    const px = ar ? (word ? 34 : 40) : cjk ? 34 : word ? 28 : 36
-    const font = fontFor(ch, px)
+    const font = `600 ${word ? 28 : 36}px Inter, system-ui, sans-serif`
     // Breite nach dem echten Text (für Wörter und breite Schriften)
     const probe = document.createElement('canvas').getContext('2d')!
     probe.font = font
@@ -350,12 +327,11 @@ export class SphereRenderer {
     x.font = font
     x.textAlign = 'center'
     x.textBaseline = 'middle'
-    x.direction = ar ? 'rtl' : 'ltr'
     x.shadowColor = rgba(glowC, strong ? 1 : 0.85)
     x.shadowBlur = strong ? 16 : 7
     x.fillStyle = rgba(fill, 1)
-    x.fillText(ch, c.width / 2, S / 2 + (ar ? 5 : 2))
-    if (strong) x.fillText(ch, c.width / 2, S / 2 + (ar ? 5 : 2))
+    x.fillText(ch, c.width / 2, S / 2 + 2)
+    if (strong) x.fillText(ch, c.width / 2, S / 2 + 2)
     return c
   }
 

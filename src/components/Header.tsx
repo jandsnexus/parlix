@@ -1,16 +1,15 @@
 import { nhref } from '../lib/router'
 import { noten, useNoten } from '../lib/noten'
-import { openModes } from './ModeMenu'
 import { Icon } from './Icon'
 import { Sphere } from './Sphere'
 
-/** Kopfzeile im Schulbereich (die Sprachen haben ihre eigene, siehe LangHeader) */
+/** Kopfzeile */
 export function Header() {
   const nst = useNoten()
   return (
     <header className="topbar">
       <div className="topbar-inner">
-        <button type="button" className="brand" onClick={(e) => openModes(e.currentTarget.querySelector('.brand-orb'))} aria-label="Parlix – Bereich wählen" aria-haspopup="dialog">
+        <a className="brand" href={nhref()} aria-label="Parlix – zur Übersicht">
           <span className="brand-orb">
             <Sphere detail="mini" rings={false} radius={0.44} spin={0.6} label="Parlix" />
           </span>
@@ -22,7 +21,7 @@ export function Header() {
           ) : (
             <span className="brand-word">PARLIX</span>
           )}
-        </button>
+        </a>
         <div className="lang-switch period-switch">
           <span className="lang-pill active" data-theme-pill="noten">
             <span className="lang-dot" />

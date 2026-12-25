@@ -28,18 +28,6 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
           <button className="btn btn-primary" onClick={() => window.location.reload()}>
             Neu laden
           </button>
-          <button
-            className="btn btn-ghost"
-            onClick={() => {
-              if (window.confirm('Gespeicherte Lerndaten auf diesem Gerät löschen und neu starten? Das kann nicht rückgängig gemacht werden.')) {
-                localStorage.removeItem('parlix:v1')
-                window.location.hash = '#/'
-                window.location.reload()
-              }
-            }}
-          >
-            Lerndaten zurücksetzen
-          </button>
         </div>
       </div>
     )

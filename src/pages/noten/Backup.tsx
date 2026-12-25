@@ -11,8 +11,6 @@ import { toast } from '../../lib/toast'
 import { disconnect } from '../../lib/untis'
 import { todayStr } from '../../lib/util'
 
-const LANG_KEY = 'parlix:v1'
-
 function allFiles(st: NotenState): FileMeta[] {
   const out = new Map<string, FileMeta>()
   for (const g of st.grades) for (const f of g.files ?? []) out.set(f.id, f)
@@ -25,7 +23,6 @@ interface Preview {
   text: string
   data: NotenState
   files: Record<string, string>
-  lang: string | null
   exported: string
 }
 
@@ -34,7 +31,7 @@ function readBackup(text: string): Preview | null {
     const p = JSON.parse(text)
     const data = p?.data ?? p
     if (!data || !Array.isArray(data.subjects)) return null
-    return { text, data, files: p.files && typeof p.files === 'object' ? p.files : {}, lang: typeof p.lang === 'string' ? p.lang : null, exported: String(p.exported ?? '') }
+    return { text, data, files: p.files && typeof p.files === 'object' ? p.files : {}, exported: String(p.exported ?? '') }
   } catch {
     return null
   }
@@ -84,13 +81,7 @@ export function DatenSection() {
           const b = await getBlob(f.id).catch(() => undefined)
           if (b) out[f.id] = await blobToDataUrl(b)
         }
-      let lang: string | null = null
-      try {
-        lang = localStorage.getItem(LANG_KEY)
-      } catch {
-        /* kein Zugriff */
-      }
-      const json = JSON.stringify({ app: 'parlix-schule', version: 2, exported: new Date().toISOString(), data: getNoten(), lang, files: out })
+      const json = JSON.stringify({ app: 'parlix-schule', version: 2, exported: new Date().toISOString(), data: getNoten(), files: out })
       const blob = new Blob([json], { type: 'application/json' })
       const name = `Parlix-Sicherung-${todayStr()}.json`
       const how = await deliver(blob, name)
@@ -204,12 +195,6 @@ export function ImportFlow({ label = 'Sicherung laden', ghost = true }: { label?
     if (!preview) return
     setBusy('Daten werden übernommen …')
     const before = noten.snapshot()
-    let langBefore: string | null = null
-    try {
-      langBefore = localStorage.getItem(LANG_KEY)
-    } catch {
-      /* egal */
-    }
     setImporting(true)
     let ok = false
     try {
@@ -224,13 +209,6 @@ export function ImportFlow({ label = 'Sicherung laden', ghost = true }: { label?
     } finally {
       setImporting(false)
     }
-    if (ok && preview.lang) {
-      try {
-        localStorage.setItem(LANG_KEY, preview.lang)
-      } catch {
-        /* Speicher voll */
-      }
-    }
     setBusy(null)
     setPreview(null)
     if (!ok) {
@@ -242,12 +220,6 @@ export function ImportFlow({ label = 'Sicherung laden', ghost = true }: { label?
       icon: 'check',
       undo: () => {
         noten.restore(before)
-        try {
-          if (langBefore === null) localStorage.removeItem(LANG_KEY)
-          else localStorage.setItem(LANG_KEY, langBefore)
-        } catch {
-          /* egal */
-        }
       },
     })
   }
@@ -287,7 +259,6 @@ export function ImportFlow({ label = 'Sicherung laden', ghost = true }: { label?
             </li>
             <li>
               {pvFiles ? `${pvFiles} Fotos & Dateien` : 'ohne Fotos & Dateien'}
-              {preview.lang ? ' · mit Sprachen-Fortschritt' : ''}
             </li>
           </ul>
           <p>Das ersetzt die Schul-Daten auf diesem Gerät. Direkt danach kannst du es noch rückgängig machen.</p>

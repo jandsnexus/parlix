@@ -1045,7 +1045,7 @@ export const noten = {
   setTimetable(t: Timetable) {
     set({ ...state, timetable: t })
   },
-  /** wirklich alles löschen – auch Sprachen-Fortschritt, alte Kopien und Hinweise */
+  /** wirklich alles löschen – auch alte Kopien und Hinweise */
   reset() {
     try {
       for (const k of Object.keys(localStorage)) if (k.startsWith('parlix:')) localStorage.removeItem(k)
