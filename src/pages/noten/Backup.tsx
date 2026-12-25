@@ -3,11 +3,12 @@
  * wohin du sie selbst schickst (Dateien-App, AirDrop, USB …). */
 import { useRef, useState } from 'react'
 import { Icon } from '../../components/Icon'
-import { getNoten, noten, useNoten } from '../../lib/noten'
+import { getNoten, noten, setImporting, useNoten } from '../../lib/noten'
 import type { FileMeta, NotenState } from '../../lib/noten'
 import { blobToDataUrl, clearBlobs, dataUrlToBlob, getBlob, putBlob, sizeText } from '../../lib/files'
 import { markSystemDialog } from '../../lib/sysdialog'
 import { toast } from '../../lib/toast'
+import { disconnect } from '../../lib/untis'
 import { todayStr } from '../../lib/util'
 
 const LANG_KEY = 'parlix:v1'
@@ -148,16 +149,26 @@ export function DatenSection() {
           <ImportFlow />
         </div>
 
+        <details className="bk-privacy">
+          <summary>Was Parlix wo speichert</summary>
+          <ul>
+            <li>Noten, Fotos, Dateien und Stundenplan liegen nur auf diesem Gerät. Es gibt kein Parlix-Konto.</li>
+            <li>Mit WebUntis: Benutzername und Passwort liegen auf diesem Gerät. Bei jedem Abruf gehen sie verschlüsselt über den Parlix-Verbindungsserver (Cloudflare) an WebUntis. Der Verbindungsserver speichert sie nicht.</li>
+            <li>Die Seite selbst liegt bei GitHub Pages. GitHub und Cloudflare sehen dabei technisch bedingt deine IP-Adresse.</li>
+          </ul>
+        </details>
+
         <div className="bk-danger">
           {confirmReset ? (
             <button
               type="button"
               className="btn btn-ghost nf-danger"
               onClick={() => {
+                disconnect()
                 noten.reset()
                 void clearBlobs().catch(() => undefined)
                 setConfirmReset(false)
-                setMsg('Alles gelöscht.')
+                setMsg('Alles gelöscht – auch Fotos und die WebUntis-Anmeldung.')
               }}
             >
               Wirklich alles löschen?
@@ -199,8 +210,20 @@ export function ImportFlow({ label = 'Sicherung laden', ghost = true }: { label?
     } catch {
       /* egal */
     }
-    for (const [id, u] of Object.entries(preview.files)) await putBlob(id, await dataUrlToBlob(u)).catch(() => undefined)
-    const ok = noten.importJson(preview.text)
+    setImporting(true)
+    let ok = false
+    try {
+      for (const [id, u] of Object.entries(preview.files)) {
+        try {
+          await putBlob(id, await dataUrlToBlob(u))
+        } catch {
+          /* einzelne Datei defekt – Rest trotzdem übernehmen */
+        }
+      }
+      ok = noten.importJson(preview.text)
+    } finally {
+      setImporting(false)
+    }
     if (ok && preview.lang) {
       try {
         localStorage.setItem(LANG_KEY, preview.lang)

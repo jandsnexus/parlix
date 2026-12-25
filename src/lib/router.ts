@@ -15,8 +15,17 @@ export interface Route {
 
 export const NOTEN_VIEWS = ['fach', 'stundenplan', 'bibliothek', 'termine', 'praktikum', 'rechner', 'statistik', 'einstellungen'] as const
 
+/** kaputte %-Zeichen in Links dürfen die App nicht abstürzen lassen */
+function decode(p: string): string {
+  try {
+    return decodeURIComponent(p)
+  } catch {
+    return p
+  }
+}
+
 function parse(hash: string): Route {
-  const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map((p) => decodeURIComponent(p))
+  const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decode)
   if (parts[0] === 'noten') {
     const view = (NOTEN_VIEWS as readonly string[]).includes(parts[1]) ? parts[1] : undefined
     return { area: 'noten', lang: null, module: null, view, id: view ? parts[2] : undefined }

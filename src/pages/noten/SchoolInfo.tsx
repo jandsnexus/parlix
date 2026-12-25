@@ -1,7 +1,7 @@
 /* „Deine Schule“: alles Wichtige zur RWF-FOS an einem Ort (unter Mehr) */
 import { useState, type ReactNode } from 'react'
 import { Icon } from '../../components/Icon'
-import { FPA_2026, FPA_RULES, SCHOOL, fpaGroup, nextFerien, schoolDaysUntil } from '../../data/school'
+import { FPA_2026, FPA_RULES, SCHOOL, currentFerien, feiertagOn, fpaGroup, nextFerien, schoolDaysUntil } from '../../data/school'
 import { dateText, daysUntil, useNoten } from '../../lib/noten'
 import { todayStr } from '../../lib/util'
 
@@ -27,6 +27,37 @@ export function FerienHint() {
         </>
       )}
     </p>
+  )
+}
+
+/** Große Ferien-Anzeige – steht in den Ferien anstelle des Stundenplans */
+export function FerienCard({ on }: { on?: string }) {
+  const today = todayStr()
+  const cur = currentFerien(today)
+  // `on`: Tag aus einer anderen Woche, z. B. beim Blättern im Stundenplan
+  const other = on ? currentFerien(on) : null
+  const now = !!cur && (!other || other.start === cur.start)
+  const f = now ? cur : other
+  if (!f) return null
+  const day = (d: string) => dateText(d, { day: 'numeric', month: 'long' })
+  return (
+    <section className="fe" aria-label="Ferien">
+      <p className="fe-now">{now ? (feiertagOn(today) ?? 'Gerade sind') : 'In dieser Woche sind'}</p>
+      <h2 className="fe-name">{f.name.replace(/ferien$/, '\u00adferien')}</h2>
+      <p className="fe-range">
+        {day(f.start)} – {dateText(f.end, { day: 'numeric', month: 'long', year: 'numeric' })}
+      </p>
+      <div className="fe-foot">
+        {now && (
+          <span>
+            <b>{f.left}</b> {f.left === 1 ? 'freier Tag' : 'freie Tage'} übrig
+          </span>
+        )}
+        <span>
+          Schule wieder am <strong>{dateText(f.back, { weekday: 'long', day: 'numeric', month: 'long' })}</strong>
+        </span>
+      </div>
+    </section>
   )
 }
 

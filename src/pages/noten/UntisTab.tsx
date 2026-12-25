@@ -4,6 +4,8 @@ import { useState } from 'react'
 import { Icon } from '../../components/Icon'
 import { dateText, noten, useNoten } from '../../lib/noten'
 import { toast } from '../../lib/toast'
+import { nhref } from '../../lib/router'
+import { freeReason } from '../../data/school'
 import { UNTIS_SCHOOL, baseTimetable, changes, connect, disconnect, setProxy, sync, useUntis } from '../../lib/untis'
 
 const ago = (t: number) => {
@@ -17,13 +19,14 @@ const ago = (t: number) => {
 export function UntisTab() {
   const u = useUntis()
   const st = useNoten()
-  const [user, setUser] = useState('')
+  const [user, setUser] = useState(u.account?.user ?? '')
   const [pass, setPass] = useState('')
   const [show, setShow] = useState(false)
   const [adv, setAdv] = useState(!u.proxy)
   const [proxyDraft, setProxyDraft] = useState(u.proxy)
   const [sure, setSure] = useState(false)
-  const acc = u.account
+  const rejected = !!u.account?.rejected
+  const acc = rejected ? null : u.account
   const ch = changes(u.data)
 
   const takeBase = () => {
@@ -51,7 +54,8 @@ export function UntisTab() {
 
       {!acc ? (
         <section className="un-card">
-          <h3>Mit deinem WebUntis-Konto anmelden</h3>
+          <h3>{rejected ? 'Bitte neu anmelden' : 'Mit deinem WebUntis-Konto anmelden'}</h3>
+          {rejected && !u.error && <p className="un-error">WebUntis hat dein gespeichertes Passwort abgelehnt. Parlix versucht es nicht weiter, damit dein Konto nicht gesperrt wird.</p>}
           <p className="un-text">Dann holt Parlix deinen echten Stundenplan mit Ausfällen, Vertretungen und Raumänderungen – und die Durchsagen der Schule. Persönliche Nachrichten bleiben draußen.</p>
           <form
             className="un-form"
@@ -89,7 +93,7 @@ export function UntisTab() {
           </form>
           <ul className="un-facts">
             <li>
-              <Icon name="lock" size={15} /> Benutzername und Passwort bleiben nur auf diesem Handy – nicht in der Sicherungsdatei.
+              <Icon name="lock" size={15} /> Dein Passwort wird auf diesem Gerät gespeichert, nicht in der Sicherungsdatei. Bei jedem Abruf geht es verschlüsselt über den Parlix-Server (Cloudflare) an WebUntis; der Server speichert es nicht.
             </li>
             <li>
               <Icon name="check" size={15} /> Parlix liest nur. Es wird nichts in WebUntis geändert.
@@ -221,11 +225,18 @@ export function UntisToday() {
   const u = useUntis()
   const [openNews, setOpenNews] = useState<string | null>(null)
   const [all, setAll] = useState(false)
+  if (u.account?.rejected)
+    return (
+      <a className="ut ut-again" href={nhref('einstellungen', 'untis')}>
+        <strong>WebUntis: bitte neu anmelden</strong>
+        <span>Dein gespeichertes Passwort wurde abgelehnt.</span>
+      </a>
+    )
   if (!u.account || !u.data) return null
   const today = new Date()
   const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   const until = iso(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 3))
-  const ch = changes(u.data).filter((c) => c.date <= until)
+  const ch = changes(u.data).filter((c) => c.date <= until && !freeReason(c.date))
   const news = u.data.news
   if (!ch.length && !news.length) return null
   const dayLabel = (d: string) => (d === iso(today) ? 'Heute' : d === iso(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1)) ? 'Morgen' : dateText(d, { weekday: 'long' }))

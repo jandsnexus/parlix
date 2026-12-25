@@ -163,7 +163,7 @@ function Schnitt() {
 function Klausur() {
   const [got, setGot] = useState('')
   const [max, setMax] = useState('60')
-  const [key, setKey] = useState<'kmk' | 'ihk'>('ihk')
+  const [key, setKey] = useState<'kmk' | 'ihk'>('kmk')
   const g = parseFloat(got.replace(',', '.'))
   const m = parseFloat(max.replace(',', '.'))
   const ok = Number.isFinite(g) && Number.isFinite(m) && m > 0 && g >= 0 && g <= m
@@ -620,7 +620,7 @@ export function Mehr({ focus }: { focus?: string } = {}) {
     if (focus && focus !== 'untis') window.setTimeout(() => document.getElementById(focus)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80)
   }, [focus])
   const [name, setName] = useState('')
-  const [sys, setSys] = useState<System>('noten')
+  const [sys, setSys] = useState<System>('punkte')
   const [copy, setCopy] = useState(true)
   const [msg, setMsg] = useState('')
   const [delPeriod, setDelPeriod] = useState<string | null>(null)
@@ -693,7 +693,8 @@ export function Mehr({ focus }: { focus?: string } = {}) {
           <h2>Gewichtung</h2>
         </div>
         <div className="sch-card compact">
-          {KINDS.map((k) => (
+          <p className="sch-hint">Wie in der Schulordnung (§ 21 FOBOSO): Jede Schulaufgabe zählt so viel wie der Schnitt aller übrigen Noten zusammen. Hier stellst du ein, wie die übrigen untereinander zählen.</p>
+          {KINDS.filter((k) => k !== 'Schulaufgabe').map((k) => (
             <div key={k} className="sch-weight">
               <span>{k}</span>
               <div className="sch-stepper">
@@ -709,7 +710,7 @@ export function Mehr({ focus }: { focus?: string } = {}) {
           ))}
           {KINDS.some((k) => w[k] !== DEFAULT_WEIGHTS[k]) && (
             <button type="button" className="nf-link" onClick={() => noten.setSettings({ weights: { ...DEFAULT_WEIGHTS } })}>
-              Zurücksetzen (Schulaufgabe ×2, Rest ×1)
+              Zurücksetzen (alle ×1)
             </button>
           )}
         </div>
@@ -726,7 +727,7 @@ export function Mehr({ focus }: { focus?: string } = {}) {
               <div key={p.id} className={`nf-period ${p.id === st.activePeriod ? 'on' : ''}`}>
                 <input className="nf-input" value={p.name} aria-label="Name des Halbjahrs" onChange={(e) => noten.savePeriod({ ...p, name: e.target.value })} />
                 <select className="nf-input" value={p.system} disabled={hasGrades} title={hasGrades ? 'Fest, weil schon Noten eingetragen sind' : undefined} onChange={(e) => noten.savePeriod({ ...p, system: e.target.value as System })}>
-                  {(['noten', 'punkte', 'komma'] as const).map((s) => (
+                  {(['punkte', 'noten', 'komma'] as const).map((s) => (
                     <option key={s} value={s}>
                       {SYSTEM_LABEL[s]}
                     </option>
@@ -776,7 +777,7 @@ export function Mehr({ focus }: { focus?: string } = {}) {
             <div className="nf-row2">
               <input className="nf-input" value={name} placeholder="z. B. 2. Halbjahr 2026/27" onChange={(e) => setName(e.target.value)} />
               <select className="nf-input" value={sys} onChange={(e) => setSys(e.target.value as System)}>
-                {(['noten', 'punkte', 'komma'] as const).map((s) => (
+                {(['punkte', 'noten', 'komma'] as const).map((s) => (
                   <option key={s} value={s}>
                     {SYSTEM_LABEL[s]}
                   </option>

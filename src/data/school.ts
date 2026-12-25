@@ -213,6 +213,31 @@ export function freeReason(date: string): string | undefined {
   return ferienOn(date)?.name ?? feiertagOn(date)
 }
 
+const shiftDay = (date: string, n: number) => {
+  const [y, m, d] = date.split('-').map(Number)
+  return iso(new Date(y, m - 1, d + n))
+}
+const isWeekend = (date: string) => {
+  const [y, m, d] = date.split('-').map(Number)
+  return new Date(y, m - 1, d).getDay() % 6 === 0
+}
+
+/** Sind gerade Ferien? Angrenzende Wochenenden zählen mit. `back` = erster Schultag danach */
+export function currentFerien(today: string): (Holiday & { back: string; left: number }) | null {
+  for (const f of FERIEN) {
+    if (f.kind !== 'ferien') continue
+    let from = f.start
+    while (isWeekend(shiftDay(from, -1))) from = shiftDay(from, -1)
+    let back = shiftDay(f.end, 1)
+    while (isWeekend(back) || freeReason(back)) back = shiftDay(back, 1)
+    if (today < from || today >= back) continue
+    let left = 0
+    for (let d = today; d < back; d = shiftDay(d, 1)) left++
+    return { ...f, back, left }
+  }
+  return null
+}
+
 /** Laufende oder nächste Ferien (ohne einzelne freie Tage) */
 export function nextFerien(today: string): Holiday | undefined {
   return FERIEN.find((f) => f.kind === 'ferien' && f.end >= today)

@@ -1,5 +1,6 @@
 /* WebUntis-Anbindung (optional).
- * - Zugangsdaten bleiben nur auf diesem Gerät (localStorage, nicht in der Sicherungsdatei).
+ * - Zugangsdaten liegen auf diesem Gerät (localStorage, nicht in der Sicherungsdatei) und
+ *   gehen bei jedem Abruf über den Verbindungsserver an WebUntis.
  * - Anfragen laufen über den kleinen Parlix-Verbindungsserver (WebUntis erlaubt
  *   keine direkten Anfragen von Webseiten), der nur an die RWF-FOS weiterleitet.
  * - Geholt werden: Stundenplan dieser + nächster Woche (mit Ausfällen/Vertretungen)
@@ -25,6 +26,8 @@ export interface UntisAccount {
   personId: number
   klasseId: number
   connectedAt: number
+  /** WebUntis hat das Passwort abgelehnt → nicht mehr automatisch versuchen (sonst droht eine Kontosperre) */
+  rejected?: boolean
 }
 export interface UntisPeriod {
   id: number
@@ -279,18 +282,30 @@ export async function connect(user: string, pass: string): Promise<boolean> {
 }
 
 let running: Promise<void> | null = null
+let lastTry = 0
 export function sync(force = false): Promise<void> {
   const acc = state.account
-  if (!acc || !state.proxy) return Promise.resolve()
-  if (!force && state.data && Date.now() - state.data.fetched < MIN_GAP) return Promise.resolve()
+  if (!acc || acc.rejected || !state.proxy) return Promise.resolve()
+  // auch fehlgeschlagene Versuche zählen, sonst meldet sich Parlix bei jedem App-Wechsel neu an
+  if (!force && Date.now() - Math.max(lastTry, state.data?.fetched ?? 0) < MIN_GAP) return Promise.resolve()
   if (running) return running
+  lastTry = Date.now()
   set({ syncing: true, error: '' })
   running = session({ ...acc, proxy: state.proxy }, (sid, auth) => load(acc, sid, auth))
     .then((data) => {
+      // inzwischen getrennt oder neu angemeldet → altes Ergebnis verwerfen
+      if (state.account !== acc) return
       write(DATA_KEY, data)
       set({ data, syncing: false })
     })
-    .catch((e) => set({ syncing: false, error: (e as Error).message }))
+    .catch((e) => {
+      if (state.account !== acc) return
+      if (e instanceof UntisError && e.code === -8504) {
+        const account = { ...acc, rejected: true }
+        write(KEY, account)
+        set({ account, syncing: false, error: 'WebUntis hat dein Passwort abgelehnt. Bitte melde dich neu an.' })
+      } else set({ syncing: false, error: (e as Error).message })
+    })
     .finally(() => {
       running = null
     })
@@ -300,7 +315,7 @@ export function sync(force = false): Promise<void> {
 export function disconnect() {
   write(KEY, null)
   write(DATA_KEY, null)
-  set({ account: null, data: null, error: '' })
+  set({ account: null, data: null, syncing: false, error: '' })
 }
 
 /* ---------------- Auswertung ---------------- */

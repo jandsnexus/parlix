@@ -2,6 +2,7 @@
  * - Seite (index.html): erst Netz (damit Updates sofort ankommen), bei
  *   langsamem oder fehlendem Netz die gespeicherte Version
  * - Dateien mit Hash im Namen (/assets/…): einmal laden, danach aus dem Speicher
+ * - Räumt nur eigene Speicher (parlix-…) auf: Die Adresse teilen sich mehrere Apps
  * - Sonstiges (Icons, Manifest): aus dem Speicher, im Hintergrund auffrischen */
 const CACHE = 'parlix-v1'
 const MAX_ASSETS = 120
@@ -17,7 +18,7 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('parlix-') && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   )
 })

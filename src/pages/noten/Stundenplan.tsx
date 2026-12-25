@@ -8,6 +8,8 @@ import { todayStr, uid } from '../../lib/util'
 import { DeleteButton, Empty, Field, Sheet } from './Sheets'
 import { markSystemDialog } from '../../lib/sysdialog'
 import { toast } from '../../lib/toast'
+import { currentFerien, freeReason } from '../../data/school'
+import { FerienCard } from './SchoolInfo'
 import type { BlockInfo, UntisData } from '../../lib/untis'
 import { blockInfo, useUntis } from '../../lib/untis'
 
@@ -71,14 +73,15 @@ function lastEnd(tt: Timetable, day: number): number | null {
 /** Welcher Tag gezeigt wird: heute – nach Schulschluss oder am Wochenende der nächste Schultag */
 function focusDate(tt: Timetable, now: Date): Date {
   const wd = weekday(now)
-  if (wd >= 0) {
+  if (wd >= 0 && !freeReason(todayStr(now))) {
     const le = lastEnd(tt, wd)
     if (le == null ? !tt.lessons.length : minOf(now) < le) return now
   }
-  for (let k = 1; k <= 7; k++) {
+  // Ferien und Feiertage überspringen
+  for (let k = 1; k <= 60; k++) {
     const d = addDays(now, k)
     const w = weekday(d)
-    if (w >= 0 && (lastEnd(tt, w) != null || !tt.lessons.length)) return d
+    if (w >= 0 && !freeReason(todayStr(d)) && (lastEnd(tt, w) != null || !tt.lessons.length)) return d
   }
   return now
 }
@@ -270,13 +273,18 @@ export function Stundenplan({ id }: { id?: string }) {
   const untisOn = !!useUntis().data?.periods.length
   // Ansehen ist Standard – Bearbeiten nur auf Wunsch (oder solange noch gar nichts drin ist)
   const [editPick, setEdit] = useState<boolean | null>(null)
-  const edit = editPick ?? (!tt.lessons.length && !untisOn)
+  const ferien = currentFerien(todayStr(now))
+  const monday = addDays(ferien ? mondayOf(now) : mondayOf(focusDate(tt, now)), week * 7)
+  // Ferienwoche: großer Ferien-Hinweis statt Stundenplan (Bearbeiten geht trotzdem)
+  const offDay = ferien && week === 0 ? todayStr(now) : todayStr(monday)
+  const off = !!currentFerien(offDay) && ((!!ferien && week === 0) || TT_DAYS.every((_, d) => freeReason(todayStr(addDays(monday, d)))))
+  const edit = editPick ?? (!off && !tt.lessons.length && !untisOn)
+  const hide = off && !edit
   const subs = st.subjects.filter((s) => s.periodId === st.activePeriod)
 
   const incoming = id?.startsWith('i.') ? decodeTimetable(id.slice(2)) : null
   if (id?.startsWith('i.')) return <ImportView t={incoming} />
 
-  const monday = addDays(mondayOf(focusDate(tt, now)), week * 7)
   const friday = addDays(monday, 4)
 
   return (
@@ -305,9 +313,9 @@ export function Stundenplan({ id }: { id?: string }) {
         </div>
       </header>
 
-      <WeekGrid tt={tt} subs={subs} exams={st.exams} monday={monday} now={now} edit={edit} onCell={(day, slot) => setOpen({ kind: edit ? 'lesson' : 'detail', day, slot })} />
+      {hide ? <FerienCard on={offDay} /> : <WeekGrid tt={tt} subs={subs} exams={st.exams} monday={monday} now={now} edit={edit} onCell={(day, slot) => setOpen({ kind: edit ? 'lesson' : 'detail', day, slot })} />}
       {edit && <p className="tt-hint edit">Bearbeiten: Tippe auf ein Feld, um eine Stunde einzutragen oder zu ändern.</p>}
-      {untisOn ? (
+      {hide ? null : untisOn ? (
         <p className="tt-hint untis">
           <i /> Live aus WebUntis – Ausfälle und Änderungen sind markiert.
         </p>
@@ -377,7 +385,7 @@ function WeekGrid({ tt, subs, exams, monday, now, edit = false, onCell }: { tt: 
       {TT_DAYS_SHORT.map((d, i) => {
         const di = addDays(monday, i)
         return (
-          <span key={d} className={`tt-dh ${todayStr(di) === todayIso ? 'today' : ''}`}>
+          <span key={d} className={`tt-dh ${todayStr(di) === todayIso ? 'today' : ''} ${freeReason(todayStr(di)) ? 'frei' : ''}`} title={freeReason(todayStr(di))}>
             <span>{d}</span>
             <b>{di.getDate()}</b>
           </span>
@@ -390,8 +398,9 @@ function WeekGrid({ tt, subs, exams, monday, now, edit = false, onCell }: { tt: 
             <span>{sl.end}</span>
           </span>
           {TT_DAYS_SHORT.map((_, d) => {
-            const x = cellAt(tt, untis, monday, d, si)
             const iso = todayStr(addDays(monday, d))
+            // an freien Tagen kein Unterricht (beim Bearbeiten und in der Vorschau schon)
+            const x = onCell && !edit && freeReason(iso) ? null : cellAt(tt, untis, monday, d, si)
             const state = x?.info?.state
             const mark = state === 'cancelled' ? 'cut' : state === 'changed' ? 'chg' : ''
             const live = iso === todayIso && nm >= minutes(sl.start) && nm < minutes(sl.end)

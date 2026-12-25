@@ -16,7 +16,7 @@ const loadLang = () => import('./LangArea')
 const LangArea = lazy(loadLang)
 const Gate = lazy(() => import('./components/Gate').then((m) => ({ default: m.Gate })))
 
-const THEME_COLORS = { de: '#06122B', fusha: '#061A10', fr: '#031B2E', darija: '#1A0507', noten: '#0F1522' }
+const THEME_COLORS = { de: '#06122B', fusha: '#061A10', fr: '#031B2E', darija: '#1A0507', noten: '#050A07' }
 
 function Shell({ unlocked }: { unlocked: boolean }) {
   const route = useRoute()

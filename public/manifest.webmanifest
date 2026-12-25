@@ -1,14 +1,14 @@
 {
   "name": "Parlix",
   "short_name": "Parlix",
-  "description": "Dein Sprachlabor: Fuṣḥā, Französisch und Darija.",
+  "description": "Noten, Stundenplan und Praktikum für die RWF-FOS München.",
   "lang": "de",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0f1522",
-  "theme_color": "#06122B",
+  "background_color": "#050a07",
+  "theme_color": "#050A07",
   "icons": [
     { "src": "icons/icon-192.png?v=4", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png?v=4", "sizes": "512x512", "type": "image/png", "purpose": "any" },

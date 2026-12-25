@@ -177,8 +177,8 @@ export function startIntroGL(canvas: HTMLCanvasElement, opts: { small: boolean }
   const FOV = 36
   gl.uniformMatrix4fv(u.proj, false, perspective(FOV, W / H, 0.1, 100))
   gl.uniform1f(u.pixel, dpr)
-  gl.uniform3fv(u.color, hex('#e4d3b4'))
-  gl.uniform3fv(u.hot, hex('#fff6e4'))
+  gl.uniform3fv(u.color, hex('#a6d3b4'))
+  gl.uniform3fv(u.hot, hex('#effff4'))
   gl.uniform1f(u.unit, 1)
   gl.uniform1f(u.fade, 1)
   gl.enable(gl.BLEND)

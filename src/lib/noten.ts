@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { todayStr, uid } from './util'
 import { deleteBlob, listBlobIds } from './files'
+import { toast } from './toast'
 import { SCHOOL, freeReason } from '../data/school'
 
 /* ============ Parlix Schule – Datenmodell, Speicher und Rechenlogik ============
@@ -8,8 +9,9 @@ import { SCHOOL, freeReason } from '../data/school'
  *  - noten:  1–6 mit Tendenzen (1+, 2-, …)
  *  - punkte: 0–15 Punkte (Oberstufe, KMK-Schlüssel)
  *  - komma:  Kommanoten 1,0–6,0
- * Gewichtung über die Notenart: Schulaufgabe zählt doppelt, Kurzarbeit, Mündlich
- * und Praktikum einfach (in den Einstellungen änderbar).
+ * Halbjahresergebnis nach § 21 FOBOSO: Aus allen Leistungen außer den Schulaufgaben
+ * entsteht ein Schnitt (Gewichte in den Einstellungen änderbar). Dieser Schnitt und jede
+ * einzelne Schulaufgabe zählen gleich viel.
  */
 
 export type System = 'noten' | 'punkte' | 'komma'
@@ -17,7 +19,7 @@ export type System = 'noten' | 'punkte' | 'komma'
 export const KINDS = ['Schulaufgabe', 'Kurzarbeit', 'Mündlich', 'Praktikum'] as const
 export type Kind = (typeof KINDS)[number]
 export const EXAM_KINDS = [...KINDS, 'Sonstiges'] as const
-export const DEFAULT_WEIGHTS: Record<Kind, number> = { Schulaufgabe: 2, Kurzarbeit: 1, Mündlich: 1, Praktikum: 1 }
+export const DEFAULT_WEIGHTS: Record<Kind, number> = { Schulaufgabe: 1, Kurzarbeit: 1, Mündlich: 1, Praktikum: 1 }
 
 export interface Period {
   id: string
@@ -128,7 +130,7 @@ export interface NotenSettings {
 }
 
 export interface NotenState {
-  v: 3
+  v: 4
   school: School
   periods: Period[]
   activePeriod: string
@@ -407,13 +409,14 @@ export function label(v: number, s: System, t: number): string {
   return o ? o.label : comma(v, 2)
 }
 
-export function avgText(v: number | null, s: System): string {
+export function avgText(v: number | null, _s: System): string {
   if (v == null) return '–'
-  return s === 'punkte' ? comma(v, 1) : comma(v, 2)
+  return comma(v, 2)
 }
 
 export function roundFinal(v: number, s: System, half: NotenSettings['half']): number {
-  if (s === 'punkte') return Math.min(15, Math.max(0, Math.floor(v + 0.5 + 1e-9)))
+  // § 19 Abs. 6 FOBOSO: ab ,50 aufrunden, aber alles unter 1,00 ergibt 0 Punkte
+  if (s === 'punkte') return v < 1 - 1e-9 ? 0 : Math.min(15, Math.floor(v + 0.5 + 1e-9))
   if (s === 'komma') return Math.min(6, Math.max(1, Math.round(v * 10 + 1e-9) / 10))
   const f = Math.floor(v)
   const frac = v - f
@@ -487,16 +490,22 @@ export function weightOf(kind: string, w: NotenSettings['weights']): number {
   return (w as Record<string, number>)[kind] ?? 1
 }
 
-/** Gewichteter Schnitt: jede Note zählt mit dem Gewicht ihrer Art */
+/** Halbjahresergebnis (ungerundet) nach § 21 Abs. 1 FOBOSO */
 export function weightedAvg(grades: { kind: string; value: number }[], w: NotenSettings['weights']): number | null {
   let sum = 0
   let ws = 0
+  const parts: number[] = []
   for (const g of grades) {
+    if (g.kind === 'Schulaufgabe') {
+      parts.push(g.value)
+      continue
+    }
     const k = weightOf(g.kind, w)
     sum += g.value * k
     ws += k
   }
-  return ws > 0 ? sum / ws : null
+  if (ws > 0) parts.push(sum / ws)
+  return parts.length ? parts.reduce((a, b) => a + b, 0) / parts.length : null
 }
 
 export function calcSubject(sub: Subject, grades: Grade[], settings: NotenSettings, system: System): SubjectCalc {
@@ -682,9 +691,9 @@ export function halfName(d = new Date()): string {
 }
 
 function fresh(): NotenState {
-  const p: Period = { id: uid('p'), name: halfName(), system: 'noten', created: Date.now() }
+  const p: Period = { id: uid('p'), name: halfName(), system: 'punkte', created: Date.now() }
   return {
-    v: 3,
+    v: 4,
     school: { student: '', name: SCHOOL.name, type: SCHOOL.type, town: SCHOOL.city, klasse: '' },
     periods: [p],
     activePeriod: p.id,
@@ -709,6 +718,26 @@ function mapKind(k: string): Kind {
 
 type Loose = Record<string, unknown>
 
+/** Note (1–6 mit Tendenz oder Kommanote) → Punkte: 1+ = 15, 1 = 14, 1− = 13, 2+ = 12 … 5− = 1, 6 = 0 */
+export function noteToPoints(v: number): number {
+  if (v >= 5.5) return 0
+  return Math.min(15, Math.max(1, Math.round(17 - 3 * v)))
+}
+
+/** Alle Halbjahre auf Punkte umstellen (die FOS bewertet mit 0–15 Punkten) */
+function toPoints(st: NotenState): NotenState {
+  const old = new Set(st.periods.filter((p) => p.system !== 'punkte').map((p) => p.id))
+  if (!old.size) return st
+  const subs = new Set(st.subjects.filter((s) => old.has(s.periodId)).map((s) => s.id))
+  return {
+    ...st,
+    periods: st.periods.map((p) => (old.has(p.id) ? { ...p, system: 'punkte' as const } : p)),
+    subjects: st.subjects.map((s) => (subs.has(s.id) && s.final != null ? { ...s, final: noteToPoints(s.final) } : s)),
+    grades: st.grades.map((g) => (subs.has(g.subjectId) ? { ...g, value: noteToPoints(g.value) } : g)),
+    praktika: st.praktika.map((p) => (old.has(p.periodId) ? { ...p, phases: p.phases.map((ph) => (ph.grade != null ? { ...ph, grade: noteToPoints(ph.grade) } : ph)) } : p)),
+  }
+}
+
 function migrate(raw: unknown): NotenState | null {
   const s = raw as Loose | null
   if (!s || !Array.isArray(s.periods) || !s.periods.length) return null
@@ -717,8 +746,8 @@ function migrate(raw: unknown): NotenState | null {
   const settings = (s.settings ?? {}) as Partial<NotenSettings>
   const list = (k: string) => (Array.isArray(s[k]) ? (s[k] as Loose[]) : [])
   const active = periods.some((p) => p.id === s.activePeriod) ? (s.activePeriod as string) : periods[0].id
-  return {
-    v: 3,
+  const next: NotenState = {
+    v: 4,
     // Parlix gehört fest zur RWF-FOS – Schule, Art und Ort sind nicht wählbar
     school: { ...d.school, ...((s.school ?? {}) as Partial<School>), name: SCHOOL.name, type: SCHOOL.type, town: SCHOOL.city },
     periods,
@@ -744,10 +773,11 @@ function migrate(raw: unknown): NotenState | null {
     settings: {
       tendency: settings.tendency ?? 0.25,
       half: settings.half ?? 'worse',
-      weights: { ...DEFAULT_WEIGHTS, ...(settings.weights ?? {}) },
+      weights: { ...DEFAULT_WEIGHTS, ...(settings.weights ?? {}), Schulaufgabe: 1 },
       praktikumInOverall: settings.praktikumInOverall ?? false,
     },
   }
+  return Number(s.v ?? 0) < 4 ? toPoints(next) : next
 }
 
 /** Altes einzelnes Praktikum (Zeiträume + Bewertungen) in Phasen umwandeln */
@@ -767,17 +797,67 @@ function migratePraktikum(old: Loose | undefined, periodId: string): Praktikum[]
   return used ? [p] : []
 }
 
-function load(): NotenState {
+/** unveränderte Kopie der Noten von vor der Umstellung auf Punkte */
+const OLD_KEY = `${KEY}:vor-punkten`
+/** unlesbare Daten – werden aufgehoben statt überschrieben */
+const BROKEN_KEY = `${KEY}:defekt`
+const NOTICE_KEY = 'parlix:hinweis:punkte'
+
+export interface StorageState {
+  /** letzte Änderung konnte nicht gespeichert werden */
+  failed: boolean
+  /** gespeicherte Daten waren nicht lesbar */
+  broken: boolean
+  /** Hinweis „Noten sind jetzt Punkte“ zeigen */
+  notice: boolean
+}
+const stored = (k: string) => {
   try {
-    const raw = localStorage.getItem(KEY)
-    if (raw) {
-      const m = migrate(JSON.parse(raw))
-      if (m) return m
-    }
+    return localStorage.getItem(k) != null
   } catch {
-    /* defekte Daten → neu anfangen */
+    return false
   }
-  return fresh()
+}
+let storage: StorageState = { failed: false, broken: stored(BROKEN_KEY), notice: stored(NOTICE_KEY) }
+
+function load(): NotenState {
+  let raw: string | null = null
+  try {
+    raw = localStorage.getItem(KEY)
+  } catch {
+    /* kein Zugriff */
+  }
+  if (!raw) return fresh()
+  let m: NotenState | null = null
+  let before: Loose | null = null
+  try {
+    before = JSON.parse(raw) as Loose
+    m = migrate(before)
+  } catch {
+    /* defekt – siehe unten */
+  }
+  if (!m) {
+    storage = { ...storage, broken: true }
+    try {
+      localStorage.setItem(BROKEN_KEY, raw)
+    } catch {
+      /* Speicher voll */
+    }
+    return fresh()
+  }
+  if (Number(before?.v ?? 0) < 4) {
+    // Umstellung: erst das Original sichern, dann den neuen Stand schreiben
+    const changed = (before!.periods as Period[]).some((p) => p.system !== 'punkte') && (m.grades.length > 0 || m.subjects.some((s) => s.final != null) || m.praktika.some((p) => p.phases.some((ph) => ph.grade != null)))
+    try {
+      if (!stored(OLD_KEY)) localStorage.setItem(OLD_KEY, raw)
+      localStorage.setItem(KEY, JSON.stringify(m))
+      if (changed) localStorage.setItem(NOTICE_KEY, '1')
+    } catch {
+      /* Speicher voll – beim nächsten Start erneut */
+    }
+    if (changed) storage = { ...storage, notice: true }
+  }
+  return m
 }
 
 let state: NotenState = load()
@@ -785,11 +865,28 @@ const listeners = new Set<() => void>()
 
 function set(next: NotenState) {
   state = next
+  let failed = false
   try {
     localStorage.setItem(KEY, JSON.stringify(state))
   } catch {
-    /* Speicher voll / privat */
+    failed = true
+    // nach der „Gespeichert“-Meldung des Formulars anzeigen, damit sie nicht stehen bleibt
+    queueMicrotask(() => toast('Nicht gespeichert', { sub: 'Der Speicher ist voll. Erstelle jetzt unter „Mehr“ eine Sicherung.', icon: 'x' }))
   }
+  if (failed !== storage.failed) storage = { ...storage, failed }
+  listeners.forEach((l) => l())
+}
+
+export function useStorageState(): StorageState {
+  return useSyncExternalStore(subscribe, () => storage)
+}
+export function dismissNotice() {
+  try {
+    localStorage.removeItem(NOTICE_KEY)
+  } catch {
+    /* egal */
+  }
+  storage = { ...storage, notice: false }
   listeners.forEach((l) => l())
 }
 
@@ -948,7 +1045,14 @@ export const noten = {
   setTimetable(t: Timetable) {
     set({ ...state, timetable: t })
   },
+  /** wirklich alles löschen – auch Sprachen-Fortschritt, alte Kopien und Hinweise */
   reset() {
+    try {
+      for (const k of Object.keys(localStorage)) if (k.startsWith('parlix:')) localStorage.removeItem(k)
+    } catch {
+      /* kein Zugriff */
+    }
+    storage = { failed: false, broken: false, notice: false }
     set(fresh())
   },
   libAdd(items: LibItem[]) {
@@ -974,6 +1078,7 @@ export const noten = {
   },
   /** Zustand merken / wiederherstellen (für „Rückgängig“) */
   snapshot(): NotenState {
+    undoable = { state, at: Date.now() }
     return state
   },
   restore(s: NotenState) {
@@ -988,14 +1093,25 @@ export function newGrade(sub: Subject, kind: Kind = 'Schulaufgabe'): Grade {
   return { id: uid('g'), subjectId: sub.id, kind, value: NaN, date: todayStr(), title: '', note: '' }
 }
 
+let undoable: { state: NotenState; at: number } | null = null
+let importing = false
+export function setImporting(on: boolean) {
+  importing = on
+}
+
 /** Fotos/Dateien, auf die nichts mehr verweist, aus dem Gerätespeicher räumen.
  * Junge Dateien (< 30 Min) bleiben – sie können gerade in einem offenen
  * Formular hängen oder per „Rückgängig“ zurückkommen. */
 export async function gcFiles() {
+  // Daten nicht lesbar oder Sicherung wird gerade geladen → nichts anfassen
+  if (storage.broken || importing) return
   const used = new Set<string>()
-  for (const g of state.grades) for (const f of g.files ?? []) used.add(f.id)
-  for (const p of state.praktika) for (const ph of p.phases) for (const f of ph.files) used.add(f.id)
-  for (const it of state.library.items) if (it.file) used.add(it.file.id)
+  // solange „Rückgängig“ möglich ist, zählen auch die Dateien des vorigen Stands
+  for (const st of undoable && Date.now() - undoable.at < 8000 ? [state, undoable.state] : [state]) {
+    for (const g of st.grades) for (const f of g.files ?? []) used.add(f.id)
+    for (const p of st.praktika) for (const ph of p.phases) for (const f of ph.files) used.add(f.id)
+    for (const it of st.library.items) if (it.file) used.add(it.file.id)
+  }
   const ids = await listBlobIds().catch(() => [] as string[])
   const now = Date.now()
   for (const id of ids) {

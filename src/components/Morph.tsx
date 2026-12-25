@@ -25,7 +25,7 @@ export function startMorph(req: MorphRequest) {
 
 const LOOK = {
   lang: { accent: '#7dd3fc', node: '#e0f7ff', bg: '#06122b', glow: 'rgba(56, 189, 248, 0.16)' },
-  noten: { accent: '#d8c4a0', node: '#f4eee3', bg: '#0f1522', glow: 'rgba(216, 196, 160, 0.12)' },
+  noten: { accent: '#9ccbab', node: '#e6f3ea', bg: '#050a07', glow: 'rgba(110, 180, 135, 0.14)' },
 }
 
 const EASE = 'cubic-bezier(0.65, 0, 0.35, 1)'

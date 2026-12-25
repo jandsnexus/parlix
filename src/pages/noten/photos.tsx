@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../../components/Icon'
 import type { FileMeta } from '../../lib/noten'
+import { gcFiles } from '../../lib/noten'
 import { askPersist, deleteBlob, getBlob, putBlob, shrinkImage } from '../../lib/files'
 import { todayStr, uid } from '../../lib/util'
 
@@ -108,10 +109,11 @@ export function usePhotoDraft(initial: FileMeta[]) {
       void deleteBlob(f.id).catch(() => undefined)
     } else removed.current.push(f)
   }
-  /** nach dem Speichern: entfernte löschen; nach Abbruch: neue löschen */
+  /** Abbruch: neue Fotos löschen. Nach dem Speichern bleiben entfernte Fotos liegen,
+   * bis „Rückgängig“ vorbei ist – danach räumt gcFiles() sie weg. */
   const finish = (saved: boolean) => {
-    const ids = saved ? removed.current.map((f) => f.id) : [...added.current]
-    ids.forEach((id) => void deleteBlob(id).catch(() => undefined))
+    if (!saved) [...added.current].forEach((id) => void deleteBlob(id).catch(() => undefined))
+    else if (removed.current.length) window.setTimeout(() => void gcFiles(), 9000)
     added.current.clear()
     removed.current = []
   }

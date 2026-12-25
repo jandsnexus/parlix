@@ -83,8 +83,8 @@ Parlix startet direkt im Schulbereich – ohne Code. Die Sprachen sind versteckt
 Tippe auf die Kugel (oben links oder auf der Startseite) und wähle **Schule** – die Kugel gleitet in die Mitte, wechselt von Blau zu Beige und landet im Schulbereich.
 
 - Schule, Schulart und Klasse eintragen
-- Notenarten: Schulaufgabe (zählt doppelt), Kurzarbeit, Mündlich, Praktikum – Gewichte unter „Mehr“ änderbar
-- Notensysteme 1–6 mit + / −, Punkte 0–15, Kommanoten; Halbjahre; feste Zeugnisnote möglich
+- Notenarten: Schulaufgabe, Kurzarbeit, Mündlich, Praktikum. Halbjahresergebnis nach § 21 FOBOSO: jede Schulaufgabe zählt so viel wie der Schnitt aller übrigen Noten
+- Punkte 0–15 (Standard), Noten 1–6 mit + / −, Kommanoten; Halbjahre; feste Zeugnisnote möglich
 - Kalender mit Monatsansicht, Terminen, Praktikumstagen und „Note eintragen“ nach dem Termin
 - Praktikum je Halbjahr mit 3 Phasen: Praktikumsbericht als Fotos (Deckblatt + Seiten, zum Durchblättern), Arbeitszeiten pro Tag, Fotos, Dateien, Note und Notizen
 - Rechner (Schnitt, Punkte → Note, Punkte-Tabelle, Abi-Schnitt) und Statistik

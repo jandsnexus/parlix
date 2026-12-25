@@ -24,7 +24,9 @@ import {
   praktikumFor,
   schoolLine,
   tone,
+  dismissNotice,
   useNoten,
+  useStorageState,
   word,
 } from '../../lib/noten'
 import { nhref } from '../../lib/router'
@@ -36,8 +38,8 @@ import { Bibliothek } from './Galaxy'
 import { PraktikumPage } from './Praktikum'
 import { Rechner, Statistik, Mehr, LineChart } from './NotenExtra'
 import { ImportWelcome } from './Backup'
-import { SCHOOL, fpaGroup } from '../../data/school'
-import { FerienHint } from './SchoolInfo'
+import { SCHOOL, currentFerien, fpaGroup } from '../../data/school'
+import { FerienCard, FerienHint } from './SchoolInfo'
 import { UntisToday } from './UntisTab'
 import { startAutoSync } from '../../lib/untis'
 
@@ -79,7 +81,29 @@ export function Sheets({ open, setOpen, onSubjectDeleted }: { open: Open; setOpe
   }
 }
 
-export default function Noten({ view, id }: { view?: string; id?: string }) {
+/** Warnung, wenn Daten nicht gelesen oder nicht gespeichert werden konnten */
+function StorageWarning() {
+  const s = useStorageState()
+  if (!s.failed && !s.broken) return null
+  return (
+    <div className="st-warn" role="alert">
+      <strong>{s.failed ? 'Änderungen werden nicht gespeichert' : 'Deine alten Daten waren nicht lesbar'}</strong>
+      <span>{s.failed ? 'Der Speicher ist voll. Erstelle eine Sicherung, bevor du Parlix schließt.' : 'Sie sind samt Fotos noch auf diesem Gerät. Lade eine Sicherung, falls du eine hast.'}</span>
+      <a href={nhref('einstellungen', 'daten')}>Zu „Daten übertragen“</a>
+    </div>
+  )
+}
+
+export default function Noten(props: { view?: string; id?: string }) {
+  return (
+    <>
+      <StorageWarning />
+      <View {...props} />
+    </>
+  )
+}
+
+function View({ view, id }: { view?: string; id?: string }) {
   if (view === 'fach' && id) return <Fach id={id} />
   if (view === 'stundenplan') return <Stundenplan id={id} />
   if (view === 'bibliothek') return <Bibliothek />
@@ -198,6 +222,7 @@ function Overview() {
   const st = useNoten()
   // WebUntis (falls verbunden) beim Öffnen der Übersicht aktualisieren
   useEffect(() => startAutoSync(), [])
+  const storage = useStorageState()
   const pc = calcPeriod(st)
   const sys = pc.period.system
   const t = st.settings.tendency
@@ -213,6 +238,7 @@ function Overview() {
   const school = schoolLine(st.school)
   const trend = overallTrend(st)
   const today = useToday()
+  const ferien = currentFerien(todayStr())
 
   const addGrade = (sub?: Subject) => {
     const s = sub ?? subs[0]?.sub
@@ -221,6 +247,7 @@ function Overview() {
 
   return (
     <div className="page sch-page">
+      {ferien && <FerienCard />}
       <section className="sch-hero">
         {/* Die Skulptur vor unserer Schule – Parlix ist für die RWF-FOS gemacht */}
         <div className="sch-hero-photo" aria-hidden="true">
@@ -233,7 +260,7 @@ function Overview() {
           <p className="sch-date">{today}</p>
           <p className="sch-period">{pc.period.name}</p>
           <TermBar />
-          <FerienHint />
+          {!ferien && <FerienHint />}
           {pc.overall != null ? (
             <a className="sch-avg" href={nhref('statistik')} title="Statistik öffnen">
               <span className="sch-avg-num" style={{ color: tone(pc.overall, sys) }}>
@@ -276,12 +303,21 @@ function Overview() {
         </button>
       </section>
 
+      {storage.notice && (
+        <section className="sch-card compact pt-notice">
+          <strong>Deine Noten sind jetzt Punkte</strong>
+          <p>Die FOS bewertet mit 0–15 Punkten. Parlix hat alles umgerechnet (2+ = 12, 2 = 11, 2− = 10) und rechnet den Schnitt jetzt wie die Schulordnung. Schau kurz, ob die Punkte zu deinen echten passen.</p>
+          <button type="button" className="btn btn-primary" onClick={dismissNotice}>
+            Verstanden
+          </button>
+        </section>
+      )}
       {!st.school.student && subs.length === 0 && st.grades.length === 0 && <ImportWelcome />}
       {!st.school.student && <SchoolCard />}
       {subs.length === 0 && <QuickStart system={sys} onCustom={() => setOpen({ kind: 'subject', subject: noten.newSubject() })} />}
 
       <UntisToday />
-      <TodayPlan />
+      {!ferien && <TodayPlan />}
 
       {soon.length > 0 && (
         <section className="sch-section">
@@ -427,8 +463,8 @@ function QuickStart({ system, onCustom }: { system: System; onCustom: () => void
           value={system}
           onChange={(s) => noten.savePeriod({ ...period, system: s })}
           items={[
-            { value: 'noten', label: 'Noten 1–6' },
             { value: 'punkte', label: 'Punkte 0–15' },
+            { value: 'noten', label: 'Noten 1–6' },
             { value: 'komma', label: 'Kommanoten' },
           ]}
         />
